@@ -95,8 +95,8 @@ const FALLBACK_DEFAULT_SESSION: AuthSessionResponse = {
   },
 };
 
-const CACHED_SESSION_KEY = 'sangrah_cached_session_v1';
-const CACHED_SUBJECTS_KEY = 'sangrah_cached_subjects_v1';
+const CACHED_SESSION_KEY = 'sangrah_cached_session_v2';
+const CACHED_SUBJECTS_KEY = 'sangrah_cached_subjects_v2';
 
 function readCachedSession(): AuthSessionResponse | null {
   try {

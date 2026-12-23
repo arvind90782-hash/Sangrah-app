@@ -1,9 +1,12 @@
 package com.kv5e.sangrah;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,6 +38,15 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            setTaskDescription(new ActivityManager.TaskDescription("Sangrah", R.mipmap.ic_launcher, Color.parseColor("#603132")));
+        } else {
+            setTaskDescription(new ActivityManager.TaskDescription(
+                    "Sangrah",
+                    BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher),
+                    Color.parseColor("#603132")
+            ));
+        }
 
         requestRuntimePermissionsIfNeeded();
 
