@@ -10,6 +10,8 @@ import {
   signOut,
   type Auth,
 } from 'firebase/auth';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { isNativeCapacitor } from './api';
 
 const defaultFirebaseConfig = {
   apiKey: 'AIzaSyBrEB0pZNDof26yJti-t5IJL-xIkcQWhL8',
@@ -57,6 +59,19 @@ export async function signInWithFirebaseGoogle(): Promise<{
   email: string;
   displayName: string;
 }> {
+  if (isNativeCapacitor()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const tokenRes = await FirebaseAuthentication.getIdToken({ forceRefresh: true });
+    const idToken = tokenRes.token;
+    if (!idToken) {
+      throw new Error('Could not retrieve Google sign-in token. Please try again.');
+    }
+    return {
+      idToken,
+      email: result.user?.email || '',
+      displayName: result.user?.displayName || '',
+    };
+  }
   const auth = getFirebaseAuth();
   if (!auth) {
     throw new Error(
@@ -108,6 +123,13 @@ export async function registerWithFirebaseEmail(
 }
 
 export async function signOutFirebase(): Promise<void> {
+  if (isNativeCapacitor()) {
+    try {
+      await FirebaseAuthentication.signOut();
+    } catch {
+      // Ignore native sign-out errors
+    }
+  }
   const auth = getFirebaseAuth();
   if (!auth) return;
   try {

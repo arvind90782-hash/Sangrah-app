@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "90632627181",
+    "project_id": "classwork-ec166",
+    "storage_bucket": "classwork-ec166.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:90632627181:android:5bbb784f01c0b30aa2bde4",
+        "android_client_info": {
+          "package_name": "com.kv5e.sangrah"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "90632627181-6s0bvmr9sd0m5mqsm6erdsa94md981qq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdvbGgYrSV-SOPS1-XCGnVwo3Hl9UAQDA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "90632627181-6s0bvmr9sd0m5mqsm6erdsa94md981qq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

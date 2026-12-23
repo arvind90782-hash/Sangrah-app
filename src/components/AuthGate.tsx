@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, Eye, EyeOff, Lock, LogOut, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import type { AuthSessionResponse, StudentProfile } from '../types/classwork';
 import userSchoolHero from '../assets/images/user_school_hero.png';
-import { api, isNativeCapacitor } from '../services/api';
+import { api } from '../services/api';
 import {
   formatAuthError,
   isFirebaseClientConfigured,
@@ -27,8 +27,7 @@ export function AuthGate({
   onRefreshSession: () => Promise<void>;
 }) {
   const needsOwnerSetup = !session.infrastructure.ownerBootstrapped;
-  const nativeApp = isNativeCapacitor();
-  const firebaseReady = !nativeApp && isFirebaseClientConfigured() && session.infrastructure.firebaseConfigured;
+  const firebaseReady = isFirebaseClientConfigured() && session.infrastructure.firebaseConfigured;
   const [mode, setMode] = useState<AuthMode>(needsOwnerSetup ? 'owner_setup' : 'signin');
 
   // Sign in state
