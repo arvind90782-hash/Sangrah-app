@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { SimilarTaskSuggestion, SubjectRecord, SubmissionRecord, TaskRecord } from '../types/classwork';
 import userDashboardUpload from '../assets/images/user_dashboard_upload.webp';
-import { api } from '../services/api';
+import { api, isNativeCapacitor } from '../services/api';
 import { formatAcademicDate, getTodayIstDate } from '../utils/academicDate';
 import {
   prepareNotebookImage,
@@ -1114,8 +1114,41 @@ export function UploadWorkView({
               <button
                 type="button"
                 disabled={processingImages}
-                onClick={() => cameraInputRef.current?.click()}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-lg bg-[#603132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4A2526] disabled:opacity-50 whitespace-nowrap"
+                onClick={() => {
+                  const nativeBridge = (
+                    window as unknown as {
+                      SangrahNative?: { capturePhoto?: () => void };
+                      __sangrahCameraResult?: (b64: string | null, err: string | null) => void;
+                    }
+                  );
+                  if (!isNativeCapacitor() || !nativeBridge.SangrahNative?.capturePhoto) {
+                    cameraInputRef.current?.click();
+                    return;
+                  }
+                  nativeBridge.__sangrahCameraResult = async (b64, err) => {
+                    nativeBridge.__sangrahCameraResult = undefined;
+                    if (err) {
+                      if (!err.toLowerCase().includes('cancel')) {
+                        onToast('error', err);
+                      }
+                      return;
+                    }
+                    if (!b64) return;
+                    try {
+                      const binary = atob(b64);
+                      const bytes = new Uint8Array(binary.length);
+                      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                      const file = new File([bytes], `notebook-${Date.now()}.jpg`, { type: 'image/jpeg' });
+                      const dt = new DataTransfer();
+                      dt.items.add(file);
+                      await handleFileSelect(dt.files);
+                    } catch {
+                      onToast('error', 'Could not read captured photo.');
+                    }
+                  };
+                  nativeBridge.SangrahNative.capturePhoto();
+                }}
+                className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[#603132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4A2526] disabled:opacity-50 whitespace-nowrap"
               >
                 <Camera className="w-4 h-4" />
                 <span>{processingImages ? 'Optimising photos...' : 'Take Photo'}</span>

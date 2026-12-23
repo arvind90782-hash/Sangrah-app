@@ -19,13 +19,17 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -33,9 +37,51 @@ import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQ_PERMISSIONS = 1001;
+    private File pendingCameraFile;
+    private ActivityResultLauncher<Uri> takePictureLauncher;
+
+    private void dispatchCameraResult(String base64, String error) {
+        runOnUiThread(() -> {
+            WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+            if (wv == null) return;
+            String js;
+            if (base64 != null) {
+                js = "window.__sangrahCameraResult && window.__sangrahCameraResult('" + base64 + "', null);";
+            } else {
+                String safeErr = error == null ? "" : error.replace("'", "\\'").replace("\n", " ");
+                js = "window.__sangrahCameraResult && window.__sangrahCameraResult(null, '" + safeErr + "');";
+            }
+            wv.evaluateJavascript(js, null);
+        });
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        takePictureLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+            File file = pendingCameraFile;
+            pendingCameraFile = null;
+            if (!Boolean.TRUE.equals(success) || file == null || !file.exists()) {
+                if (file != null && file.exists()) file.delete();
+                dispatchCameraResult(null, "cancelled");
+                return;
+            }
+            new Thread(() -> {
+                try (FileInputStream fis = new FileInputStream(file);
+                     ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = fis.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                    }
+                    String b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                    file.delete();
+                    dispatchCameraResult(b64, null);
+                } catch (Exception e) {
+                    file.delete();
+                    dispatchCameraResult(null, e.getMessage());
+                }
+            }).start();
+        });
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -89,6 +135,25 @@ public class MainActivity extends BridgeActivity {
     }
 
     public class SangrahNativeBridge {
+        @JavascriptInterface
+        public void capturePhoto() {
+            runOnUiThread(() -> {
+                try {
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.CAMERA}, REQ_PERMISSIONS);
+                        dispatchCameraResult(null, "Please allow Camera permission and tap Take Photo again.");
+                        return;
+                    }
+                    File photoFile = new File(getCacheDir(), "sangrah_cam_" + System.currentTimeMillis() + ".jpg");
+                    pendingCameraFile = photoFile;
+                    Uri photoUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", photoFile);
+                    takePictureLauncher.launch(photoUri);
+                } catch (Exception e) {
+                    dispatchCameraResult(null, e.getMessage());
+                }
+            });
+        }
+
         @JavascriptInterface
         public boolean savePdfBase64(String filename, String base64Data) {
             try {
