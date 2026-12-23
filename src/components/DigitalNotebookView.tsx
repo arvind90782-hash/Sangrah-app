@@ -449,6 +449,34 @@ export function DigitalNotebookView({
   }, [isOwner, viewMode, selectedTaskId]);
 
   // PDF Exports
+  async function saveOrDownloadPdfBlob(blob: Blob, previewUrl: string, filename: string) {
+    const nativeBridge = (window as unknown as {
+      SangrahNative?: { savePdfBase64?: (name: string, b64: string) => boolean };
+    }).SangrahNative;
+    if (nativeBridge?.savePdfBase64) {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const idx = dataUrl.indexOf(',');
+          resolve(idx !== -1 ? dataUrl.slice(idx + 1) : dataUrl);
+        };
+        reader.onerror = () => reject(new Error('Failed to encode PDF for Android download'));
+        reader.readAsDataURL(blob);
+      });
+      nativeBridge.savePdfBase64(filename, base64);
+      URL.revokeObjectURL(previewUrl);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = previewUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(previewUrl), 4000);
+  }
+
   async function handleDownloadFullNotebookPdf() {
     if (!readerPayload || readerPages.length === 0) {
       onToast('info', 'No pages ready to export yet.');
@@ -457,13 +485,7 @@ export function DigitalNotebookView({
     setDownloadingPdf('subject');
     try {
       const result = await generateClassworkPdf(readerPayload);
-      const a = document.createElement('a');
-      a.href = result.previewUrl;
-      a.download = result.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(result.previewUrl), 4000);
+      await saveOrDownloadPdfBlob(result.blob, result.previewUrl, result.filename);
       onToast('success', `Exported ${result.filename}`);
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'PDF export failed');
@@ -486,13 +508,7 @@ export function DigitalNotebookView({
         warnings: [],
       };
       const result = await generateClassworkPdf(taskPayload);
-      const a = document.createElement('a');
-      a.href = result.previewUrl;
-      a.download = result.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(result.previewUrl), 4000);
+      await saveOrDownloadPdfBlob(result.blob, result.previewUrl, result.filename);
       onToast('success', `Exported ${result.filename}`);
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Chapter PDF export failed');
