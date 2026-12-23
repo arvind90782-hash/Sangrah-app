@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sangrah</string>
+    <string name="title_activity_main">Sangrah</string>
+    <string name="package_name">com.kv5e.sangrah</string>
+    <string name="custom_url_scheme">com.kv5e.sangrah</string>
+</resources>
