@@ -205,6 +205,22 @@ function validateSubmissionFileBuffer(file: Express.Multer.File): string | null 
 
 export function createApiApp(): express.Express {
   const app = express();
+  // Support Capacitor Android WebView & configured origins with credentials
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
   // Support Vercel serverless environment where stream is pre-consumed or pre-parsed
   app.use((req: Request, _res: Response, next: NextFunction) => {
     if (

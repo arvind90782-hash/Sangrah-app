@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, Eye, EyeOff, Lock, LogOut, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import type { AuthSessionResponse, StudentProfile } from '../types/classwork';
 import userSchoolHero from '../assets/images/user_school_hero.png';
-import { api } from '../services/api';
+import { api, getApiBaseUrl, isNativeCapacitor, setApiBaseUrl } from '../services/api';
 import {
   formatAuthError,
   isFirebaseClientConfigured,
@@ -894,6 +894,26 @@ export function AuthGate({
           <p className="mt-4 text-center text-xs text-[#6B5E58] leading-relaxed">
             Private Class 5E workspace · Only approved classmates can view notebook pages.
           </p>
+          {isNativeCapacitor() ? (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#E8E0D5] bg-white px-3 py-2 text-[11px] text-[#6B5E58]">
+              <span className="truncate font-mono">Server: {getApiBaseUrl() || 'Not set'}</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = window.prompt(
+                    'Enter Sangrah Server URL (e.g. http://10.0.2.2:3000 for emulator, http://192.168.1.x:3000 on Wi-Fi, or https://your-site.vercel.app):',
+                    getApiBaseUrl()
+                  );
+                  if (next === null) return;
+                  setApiBaseUrl(next);
+                  await onRefreshSession();
+                }}
+                className="shrink-0 font-semibold text-[#603132] underline"
+              >
+                Change
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

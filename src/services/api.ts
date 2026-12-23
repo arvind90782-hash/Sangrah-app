@@ -24,13 +24,69 @@ import type {
   TaskRecord,
 } from '../types/classwork';
 
-// Held strictly in JS memory (never localStorage or sessionStorage)
-let memoryBearerToken: string | null = null;
+const NATIVE_TOKEN_KEY = 'sangrah_native_token';
+const API_BASE_STORAGE_KEY = 'sangrah_api_base_url';
+
+export function isNativeCapacitor(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  if (cap?.isNativePlatform?.()) return true;
+  return window.location.protocol === 'capacitor:';
+}
+
+export function getApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(API_BASE_STORAGE_KEY)?.trim();
+      if (saved) return saved.replace(/\/+$/, '');
+    } catch {
+      // ignore storage errors
+    }
+  }
+  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL;
+  if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '');
+  return isNativeCapacitor() ? 'http://10.0.2.2:3000' : '';
+}
+
+export function setApiBaseUrl(url: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = url?.trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem(API_BASE_STORAGE_KEY, clean);
+    else localStorage.removeItem(API_BASE_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = getApiBaseUrl();
+  return base ? `${base}${path.startsWith('/') ? path : `/${path}`}` : path;
+}
+
+// Held in JS memory on web; mirrored to localStorage only in native Capacitor Android app
+let memoryBearerToken: string | null = (() => {
+  if (!isNativeCapacitor()) return null;
+  try {
+    return localStorage.getItem(NATIVE_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+})();
 let sessionExpiryEventDispatched = false;
 
 export function setMemoryBearerToken(token: string | null): void {
   memoryBearerToken = token;
   if (token) sessionExpiryEventDispatched = false;
+  if (isNativeCapacitor()) {
+    try {
+      if (token) localStorage.setItem(NATIVE_TOKEN_KEY, token);
+      else localStorage.removeItem(NATIVE_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 function buildHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -45,7 +101,8 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
 }
 
 async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, {
+  const targetUrl = resolveApiUrl(url);
+  const res = await fetch(targetUrl, {
     ...init,
     credentials: 'include',
     headers: buildHeaders(
@@ -320,7 +377,7 @@ export const api = {
   ): Promise<{ submission: SubmissionRecord; taskId: string }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/submissions');
+      xhr.open('POST', resolveApiUrl('/api/submissions'));
       xhr.withCredentials = true;
       xhr.setRequestHeader('X-Requested-With', 'Classwork-App');
       if (memoryBearerToken) {
@@ -362,7 +419,7 @@ export const api = {
   ): Promise<{ submission: SubmissionRecord }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/submissions/${encodeURIComponent(submissionId)}/pages`);
+      xhr.open('POST', resolveApiUrl(`/api/submissions/${encodeURIComponent(submissionId)}/pages`));
       xhr.withCredentials = true;
       xhr.setRequestHeader('X-Requested-With', 'Classwork-App');
       if (memoryBearerToken) {
@@ -398,7 +455,7 @@ export const api = {
   ): Promise<{ submission: SubmissionRecord }> {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/api/submissions/${encodeURIComponent(submissionId)}/pages/${encodeURIComponent(pageId)}/replace`);
+      xhr.open('PUT', resolveApiUrl(`/api/submissions/${encodeURIComponent(submissionId)}/pages/${encodeURIComponent(pageId)}/replace`));
       xhr.withCredentials = true;
       xhr.setRequestHeader('X-Requested-With', 'Classwork-App');
       if (memoryBearerToken) {
