@@ -119,11 +119,15 @@ export async function signOutFirebase(): Promise<void> {
 
 export function formatAuthError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg.includes('auth/unauthorized-domain') || msg.includes('unauthorized-domain')) {
-    return 'Google Sign-In is not authorized for this web address yet. Please sign in below using your Class 5E roll number (or owner email) and password.';
+  if (
+    msg.includes('auth/unauthorized-domain') ||
+    msg.includes('unauthorized-domain') ||
+    msg.includes('disallowed_useragent')
+  ) {
+    return 'Google Sign-In is only available on the web portal. In this Android app, please sign in directly with your Roll Number (or Owner Email) and Password.';
   }
   if (msg.includes('auth/popup-blocked') || msg.includes('popup-closed-by-user')) {
-    return 'The sign-in window was closed or blocked. Please allow popups or sign in with your roll number and password.';
+    return 'The sign-in window was closed or blocked. Please sign in using your Roll Number / Email and Password.';
   }
   if (msg.includes('auth/invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
     return 'Incorrect roll number / email or password. Please re-check and try again.';

@@ -2,10 +2,11 @@ import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
+  ChevronRight,
   FileStack,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
-  Menu,
   MessageSquare,
   Settings,
   ShieldCheck,
@@ -14,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthSessionResponse, SubjectRecord } from './types/classwork';
-import { api, setMemoryBearerToken } from './services/api';
+import { api, invalidateApiCache, setMemoryBearerToken } from './services/api';
 import { signOutFirebase } from './services/firebase';
 import { getTodayIstDate, isValidAcademicDate } from './utils/academicDate';
 import { AuthGate } from './components/AuthGate';
@@ -94,11 +95,60 @@ const FALLBACK_DEFAULT_SESSION: AuthSessionResponse = {
   },
 };
 
+const CACHED_SESSION_KEY = 'sangrah_cached_session_v1';
+const CACHED_SUBJECTS_KEY = 'sangrah_cached_subjects_v1';
+
+function readCachedSession(): AuthSessionResponse | null {
+  try {
+    const raw = localStorage.getItem(CACHED_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSessionResponse;
+    return parsed?.authenticated && parsed?.user ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readCachedSubjects(): SubjectRecord[] {
+  try {
+    const raw = localStorage.getItem(CACHED_SUBJECTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SubjectRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedSession(next: AuthSessionResponse | null): void {
+  try {
+    if (next?.authenticated && next.user) {
+      localStorage.setItem(CACHED_SESSION_KEY, JSON.stringify(next));
+    } else {
+      localStorage.removeItem(CACHED_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function writeCachedSubjects(next: SubjectRecord[]): void {
+  try {
+    if (next.length > 0) {
+      localStorage.setItem(CACHED_SUBJECTS_KEY, JSON.stringify(next));
+    } else {
+      localStorage.removeItem(CACHED_SUBJECTS_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export default function App() {
-  const [session, setSession] = useState<AuthSessionResponse | null>(null);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const [session, setSession] = useState<AuthSessionResponse | null>(() => readCachedSession());
+  const [loadingSession, setLoadingSession] = useState(() => !readCachedSession());
   const [sessionError, setSessionError] = useState<string | null>(null);
-  const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
+  const [subjects, setSubjects] = useState<SubjectRecord[]>(() => readCachedSubjects());
 
   const initialRoute = getRouteStateFromUrl();
   const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
@@ -196,8 +246,9 @@ export default function App() {
     try {
       const res = await api.getSubjects();
       setSubjects(res.subjects);
+      writeCachedSubjects(res.subjects);
     } catch {
-      setSubjects([]);
+      setSubjects((prev) => (prev.length > 0 ? prev : []));
     }
   }, []);
 
@@ -206,13 +257,15 @@ export default function App() {
     try {
       const res = await api.getSession();
       setSession(res);
+      writeCachedSession(res);
       if (res.authenticated && res.user?.status === 'approved') {
         await refreshSubjects();
       } else {
         setSubjects([]);
+        writeCachedSubjects([]);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Class 5E notebook server initializing';
+      const msg = err instanceof Error ? err.message : 'Unable to reach Sangrah cloud';
       setSessionError(msg);
       // Preserve an existing authenticated session across transient mobile wakeups;
       // only fall back to guest session if there was no authenticated session yet.
@@ -224,11 +277,22 @@ export default function App() {
 
   useEffect(() => {
     refreshSession();
+    // Preload lazy route chunks in background so tab switching is instant
+    const timer = window.setTimeout(() => {
+      import('./components/DailyWorkView').catch(() => {});
+      import('./components/DigitalNotebookView').catch(() => {});
+      import('./components/UploadWorkView').catch(() => {});
+      import('./components/SubmissionsAndContributionsView').catch(() => {});
+    }, 500);
+    return () => window.clearTimeout(timer);
   }, [refreshSession]);
 
   useEffect(() => {
     const handleExpiredSession = async () => {
       setMemoryBearerToken(null);
+      writeCachedSession(null);
+      writeCachedSubjects([]);
+      invalidateApiCache();
       await api.logout().catch(() => undefined);
       await signOutFirebase().catch(() => undefined);
       navigateToTab('dashboard');
@@ -241,8 +305,11 @@ export default function App() {
 
   async function handleLogout() {
     setMemoryBearerToken(null);
+    writeCachedSession(null);
+    writeCachedSubjects([]);
+    invalidateApiCache();
     await signOutFirebase();
-    await api.logout();
+    await api.logout().catch(() => undefined);
     setMobileDrawerOpen(false);
     await refreshSession();
     navigateToTab('dashboard');
@@ -409,76 +476,86 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Compact Top Header (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#E8E0D5]">
+      {/* Native Mobile App Header (#603132 KVS Maroon with Safe Area) */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#603132] text-white shadow-sm safe-top">
         <div className="kvs-tricolour-rule" />
-        <div className="h-[50px] px-4 flex items-center justify-between gap-3">
+        <div className="h-[56px] px-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => navigateToTab('dashboard')}
+            className="flex items-center gap-2.5 min-w-0 text-left"
+          >
+            <SchoolEmblem size="sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-devanagari text-base font-bold text-white leading-none">
+                  संग्रह
+                </span>
+                <span className="text-[#D7B56D] text-xs" aria-hidden="true">·</span>
+                <span className="text-xs font-semibold text-[#F5EAE6] truncate">
+                  {activeNavLabel}
+                </span>
+              </div>
+              <p className="text-[10px] text-[#D7B56D]/90 truncate leading-tight mt-0.5">
+                KV New Cantt · Class 5E
+              </p>
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            aria-label="Open navigation menu"
-            className="min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center text-[#603132]"
+            aria-label="Open app menu"
+            className="h-9 px-2.5 rounded-full bg-white/12 border border-white/15 inline-flex items-center gap-2 text-xs font-semibold text-white active:scale-95"
           >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-devanagari text-base font-bold text-[#603132] whitespace-nowrap">
-              संग्रह
+            <span className="w-6 h-6 rounded-full bg-[#D7B56D] text-[#3D1C1D] font-bold text-[11px] inline-flex items-center justify-center shrink-0">
+              {(user.display_name || 'S').slice(0, 1).toUpperCase()}
             </span>
-            <span className="text-[#D7B56D]" aria-hidden="true">·</span>
-            <span className="text-sm font-semibold text-[#2C1B1B] truncate">
-              {activeNavLabel}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setUploadContext({ date: selectedDate });
-              navigateToTab('upload');
-            }}
-            aria-label="Quick upload schoolwork"
-            className="min-h-[36px] px-3 text-xs font-semibold text-white bg-[#603132] rounded-lg whitespace-nowrap shrink-0"
-          >
-            Upload
+            <span className="max-w-[76px] truncate hidden xs:inline">{user.display_name.split(' ')[0]}</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-[#D7B56D]" />
           </button>
         </div>
       </header>
 
-      {/* Mobile Slide-Over Drawer for full 8-item Navigation */}
+      {/* Native Mobile Bottom Sheet Menu for All Sections */}
       {mobileDrawerOpen ? (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Navigation menu"
-          className="lg:hidden fixed inset-0 z-50 flex drawer-arrive"
+          aria-label="App menu"
+          className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end drawer-arrive"
         >
           <div
-            className="fixed inset-0 bg-[#2C1B1B]/55"
+            className="fixed inset-0 bg-[#2C1B1B]/60 backdrop-blur-[1px]"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <div className="relative w-72 max-w-[82vw] bg-[#603132] text-white flex flex-col h-full z-10 drawer-panel-arrive">
-            <div className="kvs-tricolour-rule shrink-0" />
-            <div className="px-4 py-3.5 border-b border-white/12 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <SchoolEmblem size="sm" />
+          <div className="relative bg-white rounded-t-3xl z-10 drawer-panel-arrive shadow-2xl border-t border-[#E8E0D5] safe-bottom max-h-[84vh] flex flex-col">
+            <div className="flex justify-center pt-2.5 pb-1">
+              <div className="w-10 h-1 rounded-full bg-[#E8E0D5]" />
+            </div>
+            <div className="px-5 py-3 border-b border-[#F0E9DF] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-[#603132] text-[#D7B56D] font-bold text-base flex items-center justify-center shrink-0">
+                  {(user.display_name || 'S').slice(0, 1).toUpperCase()}
+                </div>
                 <div className="min-w-0">
-                  <p className="font-devanagari text-base font-bold leading-tight">संग्रह</p>
-                  <p className="text-[11px] text-[#D7B56D] truncate">Class 5E · 1st Shift</p>
+                  <p className="text-sm font-bold text-[#2A1718] truncate">{user.display_name}</p>
+                  <p className="text-xs font-medium text-[#6B5E58] truncate">
+                    {isOwner ? 'Archive Owner · Class 5E' : `Class 5E · Roll ${user.roll_number}`}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
-                aria-label="Close navigation menu"
-                className="min-h-[44px] min-w-[44px] -mr-2 inline-flex items-center justify-center text-white/75 hover:text-white"
+                aria-label="Close app menu"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[#FAF8F5] inline-flex items-center justify-center text-[#603132]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            <nav className="flex-1 p-4 grid grid-cols-2 gap-2.5 overflow-y-auto">
               {navItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
@@ -491,30 +568,27 @@ export default function App() {
                       navigateToTab(item.id);
                       setMobileDrawerOpen(false);
                     }}
-                    className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-lg text-sm font-medium ${
+                    className={`min-h-[54px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold border transition-colors ${
                       active
-                        ? 'bg-[#D7B56D]/20 text-white border border-[#D7B56D]/40'
-                        : 'text-[#F5EAE6]/80 hover:bg-white/10'
+                        ? 'bg-[#603132] text-white border-[#603132]'
+                        : 'bg-[#FAF8F5] text-[#2A1718] border-[#E8E0D5] active:bg-[#F5EFE6]'
                     }`}
                   >
-                    {item.icon}
-                    <span>{item.label}</span>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className={active ? 'text-[#D7B56D]' : 'text-[#603132]'}>{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#D7B56D]' : 'text-[#8C7B73]'}`} />
                   </button>
                 );
               })}
             </nav>
 
-            <div className="p-4 border-t border-white/12 space-y-3">
-              <div>
-                <p className="text-sm font-semibold">{user.display_name}</p>
-                <p className="text-xs text-[#D7B56D]">
-                  {isOwner ? 'Archive Owner' : `Class 5E · Roll ${user.roll_number}`}
-                </p>
-              </div>
+            <div className="px-4 pb-4 pt-2 border-t border-[#F0E9DF]">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-white/12 text-xs font-medium text-white"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 active:scale-98"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>
@@ -677,47 +751,77 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Fixed Thumb-Zone Bottom Tab Bar (58px -> total sticky height ~110px = 13% of 844px) */}
+      {/* Native Mobile Bottom Navigation Bar with Elevated Center Upload Action */}
       <nav
         aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[58px] bg-white/95 backdrop-blur-sm border-t border-[#E8E0D5] grid grid-cols-5 items-center"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/98 backdrop-blur-md border-t border-[#E8E0D5] shadow-[0_-4px_20px_rgba(96,49,50,0.06)] safe-bottom"
       >
-        {(
-          [
-            ['dashboard', 'Home', <LayoutDashboard key="d" className="w-5 h-5" />],
-            ['daily', 'Daily', <CalendarDays key="dy" className="w-5 h-5" />],
-            ['upload', 'Upload', <Upload key="u" className="w-5 h-5" />],
-            ['notebook', 'Notebook', <BookOpen key="n" className="w-5 h-5" />],
+        <div className="h-[62px] grid grid-cols-5 items-center px-1">
+          {(
             [
-              isOwner ? 'admin' : 'submissions',
-              isOwner ? 'Admin' : 'All',
-              isOwner ? (
-                <ShieldCheck key="a" className="w-5 h-5" />
-              ) : (
-                <FileStack key="s" className="w-5 h-5" />
-              ),
-            ],
-          ] as Array<[NavTab, string, React.ReactNode]>
-        ).map(([id, label, icon]) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => {
-                if (id === 'upload') setUploadContext({ date: selectedDate });
-                navigateToTab(id);
-              }}
-              className={`h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${
-                active ? 'text-[#603132] font-semibold' : 'text-[#6B5E58]'
-              }`}
-            >
-              {icon}
-              <span>{label}</span>
-            </button>
-          );
-        })}
+              ['dashboard', 'Home', <LayoutDashboard key="d" className="w-5 h-5" />],
+              ['daily', 'Daily', <CalendarDays key="dy" className="w-5 h-5" />],
+              ['upload', 'Upload', <Upload key="u" className="w-5 h-5" />],
+              ['notebook', 'Notebook', <BookOpen key="n" className="w-5 h-5" />],
+              [
+                isOwner ? 'admin' : 'submissions',
+                isOwner ? 'Admin' : 'Uploads',
+                isOwner ? (
+                  <ShieldCheck key="a" className="w-5 h-5" />
+                ) : (
+                  <FileStack key="s" className="w-5 h-5" />
+                ),
+              ],
+            ] as Array<[NavTab, string, React.ReactNode]>
+          ).map(([id, label, icon]) => {
+            const active = activeTab === id;
+            if (id === 'upload') {
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => {
+                    setUploadContext({ date: selectedDate });
+                    navigateToTab('upload');
+                  }}
+                  className="flex flex-col items-center justify-center -mt-3"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md border-2 border-white transition-transform active:scale-90 ${
+                      active
+                        ? 'bg-[#4C2526] text-[#D7B56D]'
+                        : 'bg-[#603132] text-white'
+                    }`}
+                  >
+                    {icon}
+                  </span>
+                  <span className="text-[10px] font-semibold text-[#603132] mt-0.5">{label}</span>
+                </button>
+              );
+            }
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => navigateToTab(id)}
+                className={`h-full flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
+                  active ? 'text-[#603132] font-bold' : 'text-[#6B5E58] font-medium'
+                }`}
+              >
+                <span
+                  className={`px-3 py-1 rounded-full transition-colors ${
+                    active ? 'bg-[#FBF6EA] text-[#603132]' : ''
+                  }`}
+                >
+                  {icon}
+                </span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       <ToastContainer

@@ -26,6 +26,7 @@ import type {
 
 const NATIVE_TOKEN_KEY = 'sangrah_native_token';
 const API_BASE_STORAGE_KEY = 'sangrah_api_base_url';
+const PRODUCTION_API_URL = 'https://sangrah-portal.vercel.app';
 
 export function isNativeCapacitor(): boolean {
   if (typeof window === 'undefined') return false;
@@ -35,17 +36,24 @@ export function isNativeCapacitor(): boolean {
 }
 
 export function getApiBaseUrl(): string {
+  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL;
+  if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '');
   if (typeof window !== 'undefined') {
     try {
       const saved = localStorage.getItem(API_BASE_STORAGE_KEY)?.trim();
-      if (saved) return saved.replace(/\/+$/, '');
+      if (saved) {
+        const clean = saved.replace(/\/+$/, '');
+        // Discard stale emulator/localhost overrides on real devices
+        if (!/^https?:\/\/(10\.0\.2\.2|localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+          return clean;
+        }
+        localStorage.removeItem(API_BASE_STORAGE_KEY);
+      }
     } catch {
       // ignore storage errors
     }
   }
-  const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL;
-  if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '');
-  return isNativeCapacitor() ? 'http://10.0.2.2:3000' : '';
+  return isNativeCapacitor() ? PRODUCTION_API_URL : '';
 }
 
 export function setApiBaseUrl(url: string | null): void {
@@ -100,49 +108,148 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
-async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const targetUrl = resolveApiUrl(url);
-  const res = await fetch(targetUrl, {
-    ...init,
-    credentials: 'include',
-    headers: buildHeaders(
-      init.body && !(init.body instanceof FormData)
-        ? { 'Content-Type': 'application/json', ...(init.headers as Record<string, string>) }
-        : (init.headers as Record<string, string>)
-    ),
-  });
+// Fast in-memory GET cache & in-flight deduplication for snappy native navigation
+const GET_CACHE_TTL_MS = 15_000;
+const responseCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inflightGets = new Map<string, Promise<unknown>>();
 
-  const text = await res.text();
-  let data: unknown = {};
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.includes(prefix)) responseCache.delete(key);
+  }
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  if (init.signal) {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = { error: text || `Request failed (${res.status})` };
-  }
-
-  if (!res.ok) {
-    const errMsg =
-      typeof data === 'object' && data !== null && 'error' in data
-        ? String((data as { error: unknown }).error)
-        : `Request failed with status ${res.status}`;
-    if (
-      res.status === 401 &&
-      !sessionExpiryEventDispatched &&
-      typeof window !== 'undefined' &&
-      !url.startsWith('/api/auth/login') &&
-      !url.startsWith('/api/auth/register') &&
-      !url.startsWith('/api/auth/bootstrap-owner') &&
-      !url.startsWith('/api/auth/session') &&
-      !url.startsWith('/api/auth/logout')
-    ) {
-      memoryBearerToken = null;
-      sessionExpiryEventDispatched = true;
-      window.dispatchEvent(new Event('classwork:session-expired'));
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Connection timed out. Please check your internet and try again.');
     }
-    throw new Error(errMsg);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method || 'GET').toUpperCase();
+  const targetUrl = resolveApiUrl(url);
+  const isGet = method === 'GET';
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  const cacheKey = `${memoryBearerToken || 'anon'}:${targetUrl}`;
+
+  if (!isGet) {
+    // Any mutation clears cached GET responses so views stay fresh immediately
+    responseCache.clear();
+  } else if (!url.startsWith('/api/auth/session')) {
+    const cached = responseCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+    const existing = inflightGets.get(cacheKey);
+    if (existing) {
+      return existing as Promise<T>;
+    }
   }
 
-  return data as T;
+  const execute = async (): Promise<T> => {
+    const maxAttempts = isGet ? 3 : 1;
+    const timeoutMs = isFormData ? 45_000 : 14_000;
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetchWithTimeout(
+          targetUrl,
+          {
+            ...init,
+            credentials: 'include',
+            headers: buildHeaders(
+              init.body && !isFormData
+                ? { 'Content-Type': 'application/json', ...(init.headers as Record<string, string>) }
+                : (init.headers as Record<string, string>)
+            ),
+          },
+          timeoutMs
+        );
+
+        const text = await res.text();
+        let data: unknown = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch {
+          data = { error: text || `Request failed (${res.status})` };
+        }
+
+        if (!res.ok) {
+          if (isGet && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+            continue;
+          }
+          const errMsg =
+            typeof data === 'object' && data !== null && 'error' in data
+              ? String((data as { error: unknown }).error)
+              : `Request failed with status ${res.status}`;
+          if (
+            res.status === 401 &&
+            !sessionExpiryEventDispatched &&
+            typeof window !== 'undefined' &&
+            !url.startsWith('/api/auth/login') &&
+            !url.startsWith('/api/auth/register') &&
+            !url.startsWith('/api/auth/bootstrap-owner') &&
+            !url.startsWith('/api/auth/session') &&
+            !url.startsWith('/api/auth/logout')
+          ) {
+            memoryBearerToken = null;
+            sessionExpiryEventDispatched = true;
+            responseCache.clear();
+            window.dispatchEvent(new Event('classwork:session-expired'));
+          }
+          throw new Error(errMsg);
+        }
+
+        if (isGet && !url.startsWith('/api/auth/session')) {
+          responseCache.set(cacheKey, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+        }
+        return data as T;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        const isTransientNetwork =
+          msg.includes('Failed to fetch') ||
+          msg.includes('NetworkError') ||
+          msg.includes('Load failed') ||
+          msg.includes('timed out');
+        if (isGet && isTransientNetwork && attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error('Network request failed.');
+  };
+
+  if (isGet && !url.startsWith('/api/auth/session')) {
+    const promise = execute().finally(() => {
+      inflightGets.delete(cacheKey);
+    });
+    inflightGets.set(cacheKey, promise);
+    return promise;
+  }
+
+  return execute();
 }
 
 export const api = {

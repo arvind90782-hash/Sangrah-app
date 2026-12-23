@@ -82,81 +82,62 @@
   background: linear-gradient(90deg, #FF9939 0%, #FF9939 33.33%, #FFFFFF 33.33%, #FFFFFF 66.66%, #128807 66.66%, #128807 100%);
 }
 
-/* Section transitions follow the existing warm paper and maroon visual system. */
+/* Snappy GPU-accelerated native app transitions (no heavy blur/clip-path) */
 .section-enter {
-  animation: section-wipe-forward 680ms cubic-bezier(.5,.005,.075,.985) both;
-  transform-origin: center;
-  will-change: clip-path, transform, opacity, filter;
+  animation: app-screen-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .section-enter[data-direction="backward"] {
-  animation-name: section-wipe-backward;
+  animation-name: app-screen-enter-back;
 }
-
-.section-enter > * > *:not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) {
-  animation: content-arrive 680ms cubic-bezier(.5,.005,.075,.985) both;
-  will-change: opacity, transform, filter;
-}
-
-.section-enter[data-direction="backward"] > * > *:not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) {
-  animation-name: content-arrive-backward;
-}
-
-.section-enter > * > *:nth-child(2):not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) { animation-delay: 55ms; }
-.section-enter > * > *:nth-child(3):not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) { animation-delay: 105ms; }
-.section-enter > * > *:nth-child(4):not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) { animation-delay: 155ms; }
-.section-enter > * > *:nth-child(n + 5):not(.animate-pulse):not(.animate-spin):not(.animate-bounce):not(.animate-ping) { animation-delay: 195ms; }
 
 nav button[aria-current="page"] svg {
-  animation: nav-icon-arrive 360ms cubic-bezier(.2,.75,.25,1) both;
+  animation: nav-icon-arrive 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .drawer-arrive > :first-child {
-  animation: backdrop-arrive 220ms ease both;
+  animation: backdrop-arrive 160ms ease both;
 }
 
 .drawer-panel-arrive {
-  animation: drawer-arrive 300ms cubic-bezier(.2,.75,.25,1) both;
+  animation: sheet-up-arrive 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* A small, smooth lift gives cards a clear interactive response without moving layout. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 main section, main article {
-  transition: box-shadow 220ms ease, border-color 220ms ease, background-color 220ms ease;
+  transition: box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
 }
 
-@keyframes section-arrive {
-  from { opacity: 0; transform: translateY(9px) scale(.995); filter: blur(2px); }
-  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+@keyframes app-screen-enter {
+  from { opacity: 0; transform: translate3d(10px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-@keyframes section-wipe-forward {
-  from { opacity: .72; clip-path: inset(0 0 0 100% round 18px); transform: translateX(18px) scale(.992); filter: blur(3px); }
-  72% { opacity: 1; filter: blur(0); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 0); transform: translateX(0) scale(1); filter: blur(0); }
-}
-
-@keyframes section-wipe-backward {
-  from { opacity: .72; clip-path: inset(0 100% 0 0 round 18px); transform: translateX(-18px) scale(.992); filter: blur(3px); }
-  72% { opacity: 1; filter: blur(0); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 0); transform: translateX(0) scale(1); filter: blur(0); }
-}
-
-@keyframes content-arrive {
-  from { opacity: 0; transform: translateX(24px) translateY(5px) scale(.992); filter: blur(4px); }
-  68% { opacity: 1; filter: blur(0); }
-  to { opacity: 1; transform: translateX(0) translateY(0) scale(1); filter: blur(0); }
-}
-
-@keyframes content-arrive-backward {
-  from { opacity: 0; transform: translateX(-24px) translateY(5px) scale(.992); filter: blur(4px); }
-  68% { opacity: 1; filter: blur(0); }
-  to { opacity: 1; transform: translateX(0) translateY(0) scale(1); filter: blur(0); }
+@keyframes app-screen-enter-back {
+  from { opacity: 0; transform: translate3d(-10px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes nav-icon-arrive {
-  0% { transform: scale(.82) rotate(-8deg); }
-  65% { transform: scale(1.12) rotate(3deg); }
-  100% { transform: scale(1) rotate(0); }
+  0% { transform: scale(0.88); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 
 @keyframes backdrop-arrive {
@@ -164,9 +145,9 @@ main section, main article {
   to { opacity: 1; }
 }
 
-@keyframes drawer-arrive {
-  from { opacity: .7; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
+@keyframes sheet-up-arrive {
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @media (hover: hover) and (pointer: fine) {

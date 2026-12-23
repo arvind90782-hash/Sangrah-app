@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, Eye, EyeOff, Lock, LogOut, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import type { AuthSessionResponse, StudentProfile } from '../types/classwork';
 import userSchoolHero from '../assets/images/user_school_hero.png';
-import { api, getApiBaseUrl, isNativeCapacitor, setApiBaseUrl } from '../services/api';
+import { api, isNativeCapacitor } from '../services/api';
 import {
   formatAuthError,
   isFirebaseClientConfigured,
@@ -27,7 +27,8 @@ export function AuthGate({
   onRefreshSession: () => Promise<void>;
 }) {
   const needsOwnerSetup = !session.infrastructure.ownerBootstrapped;
-  const firebaseReady = isFirebaseClientConfigured() && session.infrastructure.firebaseConfigured;
+  const nativeApp = isNativeCapacitor();
+  const firebaseReady = !nativeApp && isFirebaseClientConfigured() && session.infrastructure.firebaseConfigured;
   const [mode, setMode] = useState<AuthMode>(needsOwnerSetup ? 'owner_setup' : 'signin');
 
   // Sign in state
@@ -267,50 +268,49 @@ export function AuthGate({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] grid lg:grid-cols-12">
-      {/* Left KVS Editorial Heritage Panel */}
-      <div className="lg:col-span-5 bg-[#603132] text-white flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-screen bg-[#FAF8F5] flex flex-col lg:grid lg:grid-cols-12">
+      {/* Native Mobile App Header + Desktop Heritage Panel */}
+      <div className="lg:col-span-5 bg-[#603132] text-white flex flex-col justify-between relative overflow-hidden safe-top">
         <div className="kvs-tricolour-rule" />
-        <div className="p-7 sm:p-10 lg:p-11 flex-1 flex flex-col justify-between">
+        <div className="px-5 pt-5 pb-10 sm:p-8 lg:p-11 flex-1 flex flex-col justify-between">
           <div>
-            {/* Pure-white emblem badge following KVS Graphic Identity Manual */}
             <div className="flex items-center gap-3.5">
               <SchoolEmblem size="md" />
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D7B56D]">
-                  KV New Cantt, Prayagraj · 1st Shift
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D7B56D] truncate">
+                  KV New Cantt, Prayagraj · Class 5E
                 </p>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="font-devanagari text-2xl font-bold text-white leading-none">
                     संग्रह
                   </span>
-                  <span className="text-sm font-medium text-[#F5EAE6]/85">(Sangrah)</span>
+                  <span className="text-sm font-medium text-[#F5EAE6]/85">Sangrah</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-7">
-              <p className="font-devanagari text-lg sm:text-xl font-bold text-[#D7B56D]">
+            <div className="mt-4 lg:mt-7">
+              <p className="font-devanagari text-base sm:text-xl font-bold text-[#D7B56D]">
                 क्लास का काम, संग्रह के नाम!
               </p>
-              <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold leading-tight text-white">
+              <h1 className="hidden lg:block mt-2 font-display text-3xl font-bold leading-tight text-white">
                 Class 5E Digital Notebook &amp; Daily Schoolwork Archive
               </h1>
-              <p className="mt-3 text-sm text-[#F5EAE6]/85 leading-relaxed max-w-md">
-                Built independently by students of Class 5E so attending classmates can share clear notebook pages and absent friends never miss a lesson.
+              <p className="mt-1.5 lg:mt-3 text-xs sm:text-sm text-[#F5EAE6]/85 leading-relaxed max-w-md">
+                Private Class 5E Digital Notebook &amp; Homework App. Sign in to view daily work, upload pages, and download study PDFs.
               </p>
             </div>
 
-            {/* Custom editorial campus illustration */}
-            <div className="mt-6 rounded-xl overflow-hidden border border-[#D7B56D]/35 bg-[#4A2526]">
+            {/* Campus visual — compact strip on mobile, full card on desktop */}
+            <div className="mt-4 lg:mt-6 rounded-2xl overflow-hidden border border-[#D7B56D]/35 bg-[#4A2526]">
               <img
                 src={userSchoolHero}
                 alt="Kendriya Vidyalaya New Cantt Prayagraj school entrance facade"
-                className="w-full aspect-[16/9] object-cover"
+                className="w-full h-24 sm:h-32 lg:h-auto lg:aspect-[16/9] object-cover"
               />
             </div>
 
-            <div className="mt-6 space-y-3 border-t border-white/12 pt-5 text-xs text-[#F5EAE6]/85">
+            <div className="hidden lg:block mt-6 space-y-3 border-t border-white/12 pt-5 text-xs text-[#F5EAE6]/85">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold text-white">Six Class 5E Subjects</span>
                 <span className="font-devanagari text-[#D7B56D]">तत् त्वं पूषन् अपावृणु</span>
@@ -321,7 +321,7 @@ export function AuthGate({
             </div>
           </div>
 
-          <div className="mt-8 pt-4 border-t border-white/12 text-[11px] text-[#F5EAE6]/70 space-y-1">
+          <div className="hidden lg:block mt-8 pt-4 border-t border-white/12 text-[11px] text-[#F5EAE6]/70 space-y-1">
             <p className="font-medium text-[#D7B56D]">
               Student-made Class 5E initiative · Not an official KVS or school portal
             </p>
@@ -332,23 +332,27 @@ export function AuthGate({
         </div>
       </div>
 
-      {/* Right Authentication Card */}
-      <div className="lg:col-span-7 flex items-center justify-center p-5 sm:p-8 lg:p-12">
+      {/* Native Rounded Sheet Authentication Card */}
+      <div className="lg:col-span-7 flex-1 flex items-start lg:items-center justify-center -mt-5 lg:mt-0 px-4 pb-8 lg:p-12 safe-bottom relative z-10">
         <div className="w-full max-w-md">
           {sessionError ? (
-            <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-              <p className="font-semibold">The sign-in service needs attention</p>
-              <p className="mt-1 break-words text-xs leading-relaxed">{sessionError}</p>
-              <button
-                type="button"
-                onClick={onRefreshSession}
-                className="mt-3 min-h-[36px] rounded-lg border border-amber-500 px-3 py-1.5 text-xs font-semibold hover:bg-amber-100"
-              >
-                Retry connection
-              </button>
+            <div role="alert" className="mb-3 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-xs">Unable to reach Sangrah cloud</p>
+                  <p className="mt-0.5 break-words text-[11px] text-amber-900/85">{sessionError}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onRefreshSession}
+                  className="shrink-0 min-h-[36px] rounded-xl bg-amber-900/10 px-3 py-1.5 text-xs font-semibold text-amber-950 active:scale-95"
+                >
+                  Retry
+                </button>
+              </div>
             </div>
           ) : null}
-          <div className="rounded-2xl border border-[#E8E0D5] bg-white p-6 sm:p-8 shadow-xs">
+          <div className="rounded-3xl lg:rounded-2xl border border-[#E8E0D5] bg-white p-5 sm:p-8 shadow-sm">
             {/* Post-Firebase Class 5E Join Completion Step */}
             {pendingFirebaseJoin ? (
               <form onSubmit={handleCompleteFirebaseJoin} className="space-y-4">
@@ -891,29 +895,9 @@ export function AuthGate({
             )}
           </div>
 
-          <p className="mt-4 text-center text-xs text-[#6B5E58] leading-relaxed">
-            Private Class 5E workspace · Only approved classmates can view notebook pages.
+          <p className="mt-4 text-center text-[11px] text-[#6B5E58] leading-relaxed">
+            Private Class 5E workspace · Student-made archive (not an official KVS portal)
           </p>
-          {isNativeCapacitor() ? (
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#E8E0D5] bg-white px-3 py-2 text-[11px] text-[#6B5E58]">
-              <span className="truncate font-mono">Server: {getApiBaseUrl() || 'Not set'}</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  const next = window.prompt(
-                    'Enter Sangrah Server URL (e.g. http://10.0.2.2:3000 for emulator, http://192.168.1.x:3000 on Wi-Fi, or https://your-site.vercel.app):',
-                    getApiBaseUrl()
-                  );
-                  if (next === null) return;
-                  setApiBaseUrl(next);
-                  await onRefreshSession();
-                }}
-                className="shrink-0 font-semibold text-[#603132] underline"
-              >
-                Change
-              </button>
-            </div>
-          ) : null}
         </div>
       </div>
     </div>
