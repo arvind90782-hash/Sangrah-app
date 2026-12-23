@@ -1089,6 +1089,12 @@ export function createApiApp(): express.Express {
         });
 
         uploadedStoragePaths.length = 0;
+        notifyAdminsOfActivity({
+          event: 'New Notebook Work Uploaded',
+          actor: `${req.authUser!.display_name} (Roll ${req.authUser!.roll_number})`,
+          summary: `Uploaded ${uploadedPages.length} ${uploadedPages.length === 1 ? 'page' : 'pages'} for ${academicDate}.`,
+          details: { Date: academicDate, Pages: uploadedPages.length, Status: requestedStatus },
+        });
         res.status(201).json({ submission, taskId });
       } catch (err) {
         if (storageForCleanup && uploadedStoragePaths.length > 0) {
@@ -1181,6 +1187,12 @@ export function createApiApp(): express.Express {
           pages
         );
         uploadedStoragePaths.length = 0;
+        notifyAdminsOfActivity({
+          event: 'More Pages Added to Submission',
+          actor: `${req.authUser!.display_name} (Roll ${req.authUser!.roll_number})`,
+          summary: `Added ${pages.length} more ${pages.length === 1 ? 'page' : 'pages'} to an existing submission.`,
+          details: { SubmissionId: submissionId, AddedPages: pages.length },
+        });
         res.json({ submission });
       } catch (err) {
         if (storageForCleanup && uploadedStoragePaths.length > 0) {

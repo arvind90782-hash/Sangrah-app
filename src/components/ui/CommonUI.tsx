@@ -377,3 +377,19 @@ export function ImageLightbox({
     </div>
   );
 }
+
+export function SangrahLoader({ label = 'Opening your notebook…' }: { label?: string }) {
+  return (
+    <div className="rounded-3xl border border-[#E8E0D5] bg-white p-8 flex flex-col items-center justify-center text-center min-h-[240px] space-y-4">
+      <div className="relative w-14 h-14 flex items-center justify-center">
+        <span className="absolute inset-0 rounded-full border-4 border-[#F5EFE6]" />
+        <span className="absolute inset-0 rounded-full border-4 border-t-[#603132] border-r-[#D7B56D] border-b-transparent border-l-transparent animate-spin" />
+        <span className="font-devanagari text-lg font-bold text-[#603132]">स</span>
+      </div>
+      <div className="space-y-1">
+        <p className="text-sm font-bold text-[#603132]">{label}</p>
+        <p className="text-xs text-[#6B5E58]">Class 5E · Sangrah</p>
+      </div>
+    </div>
+  );
+}

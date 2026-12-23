@@ -21,7 +21,8 @@ import { getTodayIstDate, isValidAcademicDate } from './utils/academicDate';
 import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
 import { SplashReveal } from './components/SplashReveal';
-import { ToastContainer, type ToastMessage } from './components/ui/CommonUI';
+import { SuccessCelebrationModal } from './components/SuccessCelebrationModal';
+import { SangrahLoader, ToastContainer, type ToastMessage } from './components/ui/CommonUI';
 import { SchoolEmblem } from './components/ui/SchoolEmblem';
 
 const AdminPanelView = lazy(() => import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView })));
@@ -183,6 +184,18 @@ export default function App() {
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [celebration, setCelebration] = useState<{ title: string; subtitle?: string } | null>(null);
+
+  useEffect(() => {
+    const onCelebrate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ title?: string; subtitle?: string }>).detail;
+      if (detail?.title) {
+        setCelebration({ title: detail.title, subtitle: detail.subtitle });
+      }
+    };
+    window.addEventListener('sangrah:celebrate', onCelebrate);
+    return () => window.removeEventListener('sangrah:celebrate', onCelebrate);
+  }, []);
 
   const navigateToTab = useCallback(
     (
@@ -387,7 +400,14 @@ export default function App() {
           }}
           onRefreshSession={refreshSession}
         />
-        <ToastContainer
+        <SuccessCelebrationModal
+        open={Boolean(celebration)}
+        title={celebration?.title || ''}
+        subtitle={celebration?.subtitle}
+        onClose={() => setCelebration(null)}
+      />
+
+      <ToastContainer
           toasts={toasts}
           onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
         />
@@ -658,12 +678,7 @@ export default function App() {
             />
           ) : (
             <Suspense
-              fallback={
-                <div className="rounded-xl border border-[#E8E0D5] bg-white p-8 animate-pulse space-y-4">
-                  <div className="h-6 w-1/3 bg-slate-200 rounded" />
-                  <div className="h-64 w-full bg-slate-100 rounded-xl" />
-                </div>
-              }
+              fallback={<SangrahLoader label={`Opening ${activeNavLabel}…`} />}
             >
               {activeTab === 'daily' ? (
                 <DailyWorkView
@@ -686,6 +701,10 @@ export default function App() {
                   initialDate={uploadContext.date || selectedDate}
                   onToast={pushToast}
                   onUploadComplete={(taskId: string, academicDate: string) => {
+                    setCelebration({
+                      title: 'Work Uploaded!',
+                      subtitle: 'Your notebook pages have been saved and sent for review.',
+                    });
                     setSelectedDate(academicDate);
                     setNotebookTaskId(taskId);
                     setUploadContext({});
@@ -826,6 +845,13 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      <SuccessCelebrationModal
+        open={Boolean(celebration)}
+        title={celebration?.title || ''}
+        subtitle={celebration?.subtitle}
+        onClose={() => setCelebration(null)}
+      />
 
       <ToastContainer
         toasts={toasts}

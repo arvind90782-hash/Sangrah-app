@@ -351,35 +351,49 @@ export function UploadWorkView({
         errors.push('Maximum 60 notebook pages allowed per submission.');
       }
 
-      for (const file of filesToProcess) {
-        try {
-          if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-            if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
-              throw new Error(`PDF "${file.name}" must be between 1 B and 15 MB.`);
+      for (let i = 0; i < filesToProcess.length; i += 3) {
+        const batch = filesToProcess.slice(i, i + 3);
+        const results = await Promise.all(
+          batch.map(async (file) => {
+            try {
+              if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+                if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
+                  throw new Error(`PDF "${file.name}" must be between 1 B and 15 MB.`);
+                }
+                const pdfFile =
+                  file.type === 'application/pdf'
+                    ? file
+                    : new File([file], file.name, { type: 'application/pdf' });
+                return {
+                  ok: true as const,
+                  item: {
+                    id: crypto.randomUUID(),
+                    file: pdfFile,
+                    previewUrl: URL.createObjectURL(pdfFile),
+                    originalName: pdfFile.name,
+                    originalSize: pdfFile.size,
+                    compressedSize: pdfFile.size,
+                    width: 1240,
+                    height: 1754,
+                    rotation: 0 as const,
+                    isPdf: true,
+                    notebookPageNumber: null,
+                  },
+                };
+              }
+              const prepared = await prepareNotebookImage(file);
+              return { ok: true as const, item: { ...prepared, notebookPageNumber: null } };
+            } catch (err) {
+              return {
+                ok: false as const,
+                error: err instanceof Error ? err.message : `Failed to process ${file.name}`,
+              };
             }
-            const pdfFile =
-              file.type === 'application/pdf'
-                ? file
-                : new File([file], file.name, { type: 'application/pdf' });
-            added.push({
-              id: crypto.randomUUID(),
-              file: pdfFile,
-              previewUrl: URL.createObjectURL(pdfFile),
-              originalName: pdfFile.name,
-              originalSize: pdfFile.size,
-              compressedSize: pdfFile.size,
-              width: 1240,
-              height: 1754,
-              rotation: 0,
-              isPdf: true,
-              notebookPageNumber: null,
-            });
-          } else {
-            const prepared = await prepareNotebookImage(file);
-            added.push({ ...prepared, notebookPageNumber: null });
-          }
-        } catch (err) {
-          errors.push(err instanceof Error ? err.message : `Failed to process ${file.name}`);
+          })
+        );
+        for (const r of results) {
+          if (r.ok) added.push(r.item);
+          else errors.push(r.error);
         }
       }
 

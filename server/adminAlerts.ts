@@ -1,5 +1,3 @@
-const DEFAULT_ADMIN_ALERT_EMAILS = ['classwork.admin@gmail.com', 'arvind90782@gmail.com'];
-
 export interface AdminAlertPayload {
   event: string;
   actor: string;
@@ -7,14 +5,40 @@ export interface AdminAlertPayload {
   details?: Record<string, string | number | null | undefined>;
 }
 
-export function getAdminAlertRecipients(): string[] {
-  const raw = process.env.ADMIN_ALERT_EMAILS?.trim();
-  if (!raw) return DEFAULT_ADMIN_ALERT_EMAILS;
-  const parsed = raw
-    .split(',')
-    .map((e) => e.trim())
-    .filter((e) => e.includes('@'));
-  return parsed.length > 0 ? parsed : DEFAULT_ADMIN_ALERT_EMAILS;
+interface AlertTarget {
+  email: string;
+  apiKey: string;
+}
+
+export function getAdminAlertTargets(): AlertTarget[] {
+  const targets: AlertTarget[] = [];
+  const arvindKey = process.env.RESEND_API_KEY_ARVIND?.trim();
+  const adminKey = process.env.RESEND_API_KEY_ADMIN?.trim();
+
+  if (arvindKey) {
+    targets.push({ email: 'arvind90782@gmail.com', apiKey: arvindKey });
+  }
+  if (adminKey) {
+    targets.push({ email: 'classwork.admin@gmail.com', apiKey: adminKey });
+  }
+
+  // Optional single-key fallback if a verified custom domain key is provided
+  const sharedKey = process.env.RESEND_API_KEY?.trim();
+  if (targets.length === 0 && sharedKey) {
+    const raw = process.env.ADMIN_ALERT_EMAILS?.trim() || 'classwork.admin@gmail.com,arvind90782@gmail.com';
+    for (const email of raw.split(',').map((e) => e.trim()).filter((e) => e.includes('@'))) {
+      targets.push({ email, apiKey: sharedKey });
+    }
+  }
+  return targets;
+}
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function buildHtmlBody(payload: AdminAlertPayload): string {
@@ -44,39 +68,35 @@ function buildHtmlBody(payload: AdminAlertPayload): string {
   `;
 }
 
-function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 /**
- * Sends a non-blocking admin activity alert email via Resend (when RESEND_API_KEY is set).
+ * Sends non-blocking admin activity alert emails to configured Gmail recipients via Resend.
  * Always fails silently on missing credentials or network errors so user actions never block.
  */
 export function notifyAdminsOfActivity(payload: AdminAlertPayload): void {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) return;
+  const targets = getAdminAlertTargets();
+  if (targets.length === 0) return;
 
   const from = process.env.ALERT_FROM_EMAIL?.trim() || 'Sangrah Class 5E <onboarding@resend.dev>';
-  const to = getAdminAlertRecipients();
   const subject = `[Sangrah 5E] ${payload.event}`;
+  const html = buildHtmlBody(payload);
 
-  void fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from,
-      to,
-      subject,
-      html: buildHtmlBody(payload),
-    }),
-  }).catch(() => {
-    // Non-blocking alert: never fail primary request if email delivery fails
+  void Promise.allSettled(
+    targets.map((target) =>
+      fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${target.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [target.email],
+          subject,
+          html,
+        }),
+      })
+    )
+  ).catch(() => {
+    // Non-blocking alert: never fail primary request
   });
 }

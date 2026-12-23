@@ -362,6 +362,14 @@ export function AdminPanelView({
     setApprovingSubmissionId(submission.id);
     try {
       const result = await api.approveSubmission(submission.id);
+      window.dispatchEvent(
+        new CustomEvent('sangrah:celebrate', {
+          detail: {
+            title: result.finalised ? 'Work Approved & Ready!' : 'Pages Added to Notebook!',
+            subtitle: `${submission.contributor_name}'s pages are now live in the Class 5E Digital Notebook.`,
+          },
+        })
+      );
       onToast(
         'success',
         result.finalised

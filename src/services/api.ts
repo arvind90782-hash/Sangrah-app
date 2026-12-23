@@ -171,8 +171,15 @@ async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   }
 
   const execute = async (): Promise<T> => {
-    const maxAttempts = isGet ? 3 : 1;
-    const timeoutMs = isFormData ? 45_000 : 14_000;
+    const canRetryMutation =
+      method === 'PATCH' ||
+      method === 'PUT' ||
+      method === 'DELETE' ||
+      url.includes('/approve') ||
+      url.includes('/finalise') ||
+      url.includes('/permanent-delete');
+    const maxAttempts = isGet ? 3 : canRetryMutation ? 2 : 1;
+    const timeoutMs = isFormData ? 90_000 : 30_000;
     let lastError: unknown;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -200,8 +207,8 @@ async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
         }
 
         if (!res.ok) {
-          if (isGet && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
-            await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+          if ((isGet || canRetryMutation) && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
+            await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
             continue;
           }
           const errMsg =
@@ -238,8 +245,8 @@ async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
           msg.includes('NetworkError') ||
           msg.includes('Load failed') ||
           msg.includes('timed out');
-        if (isGet && isTransientNetwork && attempt < maxAttempts - 1) {
-          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+        if ((isGet || canRetryMutation) && isTransientNetwork && attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
           continue;
         }
         throw err;
