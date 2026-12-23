@@ -127,17 +127,25 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   if (init.signal) {
     return fetch(url, init);
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller?.abort();
+      reject(new Error('Connection timed out. Please check your internet and try again.'));
+    }, timeoutMs);
+  });
+
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const fetchPromise = fetch(url, controller ? { ...init, signal: controller.signal } : init);
+    return await Promise.race([fetchPromise, timeoutPromise]);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new Error('Connection timed out. Please check your internet and try again.');
     }
     throw err;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
