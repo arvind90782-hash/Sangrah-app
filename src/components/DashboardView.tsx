@@ -23,7 +23,7 @@ import { SchoolEmblem } from './ui/SchoolEmblem';
 
 function readCachedDashboard(date: string): DashboardSummary | null {
   try {
-    const raw = localStorage.getItem(`sangrah_dash_${date}`);
+    const raw = localStorage.getItem(`sangrah_dash_v2_${date}`);
     return raw ? (JSON.parse(raw) as DashboardSummary) : null;
   } catch {
     return null;
@@ -68,7 +68,7 @@ export function DashboardView({
         if (!active) return;
         setSummary(data);
         try {
-          localStorage.setItem(`sangrah_dash_${selectedDate}`, JSON.stringify(data));
+          localStorage.setItem(`sangrah_dash_v2_${selectedDate}`, JSON.stringify(data));
         } catch {
           // ignore storage quota
         }
@@ -159,7 +159,7 @@ export function DashboardView({
               className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Selected Date</span>
+                <span className="text-[11px] font-semibold text-[#6B5E58]">Today&apos;s Lessons</span>
                 <span className="w-7 h-7 rounded-xl bg-[#FBF6EA] text-[#603132] inline-flex items-center justify-center">
                   <CalendarDays className="w-3.5 h-3.5" />
                 </span>
@@ -176,7 +176,7 @@ export function DashboardView({
               className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Pending Review</span>
+                <span className="text-[11px] font-semibold text-[#6B5E58]">Waiting for Check</span>
                 <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 inline-flex items-center justify-center">
                   <Clock className="w-3.5 h-3.5" />
                 </span>
@@ -184,7 +184,7 @@ export function DashboardView({
               <p className="mt-2 font-display text-2xl font-bold text-[#603132] tabular-nums">
                 {summary.pendingReviewCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Awaiting finalization</p>
+              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Being reviewed</p>
             </button>
 
             <button
@@ -193,7 +193,7 @@ export function DashboardView({
               className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Missing Pages</span>
+                <span className="text-[11px] font-semibold text-[#6B5E58]">Pages Needed</span>
                 <span className="w-7 h-7 rounded-xl bg-orange-50 text-orange-700 inline-flex items-center justify-center">
                   <Sparkles className="w-3.5 h-3.5" />
                 </span>
@@ -201,7 +201,7 @@ export function DashboardView({
               <p className="mt-2 font-display text-2xl font-bold text-[#603132] tabular-nums">
                 {summary.missingNotebookPagesCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Need upload</p>
+              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Not uploaded yet</p>
             </button>
 
             <button
@@ -215,7 +215,7 @@ export function DashboardView({
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[#6B5E58]">
-                  {user.role === 'owner' ? 'Admin Queue' : 'Study PDFs'}
+                  {user.role === 'owner' ? 'Pending Requests' : 'Ready PDFs'}
                 </span>
                 <span className="w-7 h-7 rounded-xl bg-emerald-50 text-[#128807] inline-flex items-center justify-center">
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -229,7 +229,7 @@ export function DashboardView({
               <p className="mt-0.5 text-[11px] text-[#6B5E58] truncate">
                 {user.role === 'owner'
                   ? `${summary.pendingStudentsCount} join · ${summary.openReportsCount} reports`
-                  : 'Ready A4 downloads'}
+                  : 'Download & revise'}
               </p>
             </button>
           </>
@@ -267,7 +267,7 @@ export function DashboardView({
                     {subj.code}
                   </span>
                   <span className="text-[11px] text-[#6B5E58] tabular-nums">
-                    {subj.totalTaskCount} tasks
+                    {subj.totalTaskCount} {subj.totalTaskCount === 1 ? 'lesson' : 'lessons'}
                   </span>
                 </div>
                 <h3 className="mt-2.5 text-sm font-bold text-[#2C1B1B] leading-snug truncate">
@@ -342,7 +342,7 @@ export function DashboardView({
         <section aria-labelledby="latest-submissions-heading" className="lg:col-span-7 space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
             <h2 id="latest-submissions-heading" className="text-base font-bold text-[#603132]">
-              Latest Submissions
+              Recently Shared
             </h2>
             <button
               type="button"
@@ -418,14 +418,14 @@ export function DashboardView({
           <section aria-labelledby="recent-pdfs-heading" className="space-y-2.5">
             <div className="flex items-center justify-between px-0.5">
               <h2 id="recent-pdfs-heading" className="text-base font-bold text-[#603132]">
-                Published Study PDFs
+                Ready Notebook PDFs
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('notebook')}
                 className="text-xs font-semibold text-[#603132]"
               >
-                PDF Studio
+                All PDFs
               </button>
             </div>
 
@@ -464,7 +464,7 @@ export function DashboardView({
 
           <section aria-labelledby="previous-dates-heading" className="space-y-2.5">
             <h2 id="previous-dates-heading" className="text-base font-bold text-[#603132] px-0.5">
-              Recent Academic Dates
+              Past School Days
             </h2>
             {!loading && summary && summary.recentDates.length === 0 ? (
               <div className="rounded-2xl border border-[#E8E0D5] bg-white p-4 text-xs text-[#6B5E58]">
@@ -487,7 +487,7 @@ export function DashboardView({
                       <span>{formatAcademicDate(d.academic_date, { includeWeekday: true })}</span>
                     </span>
                     <span className="text-[11px] text-[#6B5E58] tabular-nums">
-                      {d.task_count} tasks · {d.submission_count} uploads
+                      {d.task_count} {d.task_count === 1 ? 'lesson' : 'lessons'} · {d.submission_count} {d.submission_count === 1 ? 'upload' : 'uploads'}
                     </span>
                   </button>
                 ))}

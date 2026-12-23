@@ -20,6 +20,7 @@ import { signOutFirebase } from './services/firebase';
 import { getTodayIstDate, isValidAcademicDate } from './utils/academicDate';
 import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
+import { SplashReveal } from './components/SplashReveal';
 import { ToastContainer, type ToastMessage } from './components/ui/CommonUI';
 import { SchoolEmblem } from './components/ui/SchoolEmblem';
 
@@ -147,6 +148,7 @@ function writeCachedSubjects(next: SubjectRecord[]): void {
 export default function App() {
   const [session, setSession] = useState<AuthSessionResponse | null>(() => readCachedSession());
   const [loadingSession, setLoadingSession] = useState(() => !readCachedSession());
+  const [showSplash, setShowSplash] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<SubjectRecord[]>(() => readCachedSubjects());
 
@@ -277,13 +279,16 @@ export default function App() {
 
   useEffect(() => {
     refreshSession();
-    // Preload lazy route chunks in background so tab switching is instant
+    // Preload all view chunks in background so every tab opens instantaneously
     const timer = window.setTimeout(() => {
       import('./components/DailyWorkView').catch(() => {});
       import('./components/DigitalNotebookView').catch(() => {});
       import('./components/UploadWorkView').catch(() => {});
       import('./components/SubmissionsAndContributionsView').catch(() => {});
-    }, 500);
+      import('./components/FeedbackView').catch(() => {});
+      import('./components/AdminPanelView').catch(() => {});
+      import('./components/SettingsView').catch(() => {});
+    }, 150);
     return () => window.clearTimeout(timer);
   }, [refreshSession]);
 
@@ -372,6 +377,7 @@ export default function App() {
   if (!activeSession.authenticated || !activeSession.user || activeSession.user.status !== 'approved') {
     return (
       <>
+        {showSplash ? <SplashReveal onComplete={() => setShowSplash(false)} /> : null}
         <AuthGate
           session={activeSession}
           sessionError={sessionError}
@@ -394,22 +400,23 @@ export default function App() {
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: 'dashboard', label: 'Home', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'daily', label: 'Daily Work', icon: <CalendarDays className="w-4 h-4" /> },
-    { id: 'upload', label: 'Upload Work', icon: <Upload className="w-4 h-4" /> },
-    { id: 'notebook', label: 'Digital Notebook', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'submissions', label: 'All Uploads', icon: <FileStack className="w-4 h-4" /> },
-    { id: 'contributions', label: 'My Uploads', icon: <UserCheck className="w-4 h-4" /> },
+    { id: 'daily', label: 'Daily Lessons', icon: <CalendarDays className="w-4 h-4" /> },
+    { id: 'upload', label: 'Upload Pages', icon: <Upload className="w-4 h-4" /> },
+    { id: 'notebook', label: 'Notebook', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'submissions', label: 'Class Uploads', icon: <FileStack className="w-4 h-4" /> },
+    { id: 'contributions', label: 'Shared by Me', icon: <UserCheck className="w-4 h-4" /> },
     { id: 'feedback', label: 'Feedback', icon: <MessageSquare className="w-4 h-4" /> },
     ...(isOwner
-      ? [{ id: 'admin' as NavTab, label: 'Admin Panel', icon: <ShieldCheck className="w-4 h-4" /> }]
+      ? [{ id: 'admin' as NavTab, label: 'Admin', icon: <ShieldCheck className="w-4 h-4" /> }]
       : []),
-    { id: 'settings', label: 'Profile & Settings', icon: <Settings className="w-4 h-4" /> },
+    { id: 'settings', label: 'Profile', icon: <Settings className="w-4 h-4" /> },
   ];
 
   const activeNavLabel = navItems.find((n) => n.id === activeTab)?.label || 'Home';
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] flex flex-col lg:flex-row">
+      {showSplash ? <SplashReveal onComplete={() => setShowSplash(false)} /> : null}
       {/* Desktop Left Sidebar — Official KVS Deep Maroon (#603132) & Gold (#D7B56D) */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[#603132] text-white">
         <div className="kvs-tricolour-rule shrink-0" />
@@ -442,7 +449,7 @@ export default function App() {
                   if (item.id === 'upload') setUploadContext({ date: selectedDate });
                   navigateToTab(item.id);
                 }}
-                className={`w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2 rounded-2xl text-sm font-medium transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-[#D7B56D]/20 text-white border border-[#D7B56D]/40'
                     : 'text-[#F5EAE6]/80 hover:bg-white/10 hover:text-white border border-transparent'
@@ -751,12 +758,12 @@ export default function App() {
         </main>
       </div>
 
-      {/* Native Mobile Bottom Navigation Bar with Elevated Center Upload Action */}
+      {/* Soft Rounded Floating Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/98 backdrop-blur-md border-t border-[#E8E0D5] shadow-[0_-4px_20px_rgba(96,49,50,0.06)] safe-bottom"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-2 safe-bottom pointer-events-none"
       >
-        <div className="h-[62px] grid grid-cols-5 items-center px-1">
+        <div className="pointer-events-auto h-[64px] rounded-3xl bg-white/95 backdrop-blur-md border border-[#E8E0D5] shadow-[0_8px_28px_rgba(96,49,50,0.12)] grid grid-cols-5 items-center px-1.5">
           {(
             [
               ['dashboard', 'Home', <LayoutDashboard key="d" className="w-5 h-5" />],
@@ -785,7 +792,7 @@ export default function App() {
                     setUploadContext({ date: selectedDate });
                     navigateToTab('upload');
                   }}
-                  className="flex flex-col items-center justify-center -mt-3"
+                  className="flex flex-col items-center justify-center rounded-2xl -mt-3"
                 >
                   <span
                     className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md border-2 border-white transition-transform active:scale-90 ${
@@ -806,17 +813,13 @@ export default function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigateToTab(id)}
-                className={`h-full flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
-                  active ? 'text-[#603132] font-bold' : 'text-[#6B5E58] font-medium'
+                className={`mx-0.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
+                  active
+                    ? 'bg-[#FBF6EA] text-[#603132] font-bold'
+                    : 'text-[#6B5E58] font-medium'
                 }`}
               >
-                <span
-                  className={`px-3 py-1 rounded-full transition-colors ${
-                    active ? 'bg-[#FBF6EA] text-[#603132]' : ''
-                  }`}
-                >
-                  {icon}
-                </span>
+                {icon}
                 <span>{label}</span>
               </button>
             );

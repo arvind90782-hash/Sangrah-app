@@ -109,7 +109,7 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
 }
 
 // Fast in-memory GET cache & in-flight deduplication for snappy native navigation
-const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE_TTL_MS = 30_000;
 const responseCache = new Map<string, { data: unknown; expiresAt: number }>();
 const inflightGets = new Map<string, Promise<unknown>>();
 

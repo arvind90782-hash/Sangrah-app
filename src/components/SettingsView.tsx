@@ -400,28 +400,28 @@ export function SettingsView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-          <div className="rounded-lg border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
-            <p className="font-semibold text-[#603132]">Private Encrypted Storage</p>
+          <div className="rounded-2xl border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
+            <p className="font-semibold text-[#603132]">Private Class Storage</p>
             <p className="text-[#6B5E58] leading-relaxed">
-              Notebook photographs and PDF archives use time-limited signed links. No files are accessible publicly.
+              Notebook photos and PDFs stay private inside Class 5E and are never shared publicly.
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
-            <p className="font-semibold text-[#603132]">Minimum Data Collection</p>
+          <div className="rounded-2xl border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
+            <p className="font-semibold text-[#603132]">Only Essential Details</p>
             <p className="text-[#6B5E58] leading-relaxed">
-              Only student roll numbers and display names are stored. No phone numbers, home addresses, or trackers.
+              Only student names and roll numbers are shown so classmates know whose notebook page they are reading.
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
-            <p className="font-semibold text-[#603132]">Server-Verified Authentication</p>
+          <div className="rounded-2xl border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
+            <p className="font-semibold text-[#603132]">Approved Classmates Only</p>
             <p className="text-[#6B5E58] leading-relaxed">
-              Accounts use salted scrypt cryptographic hashing. Only approved Class 5E students can enter.
+              Every new student request is checked by the Class 5E owner before notebook pages unlock.
             </p>
           </div>
-          <div className="rounded-lg border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
+          <div className="rounded-2xl border border-[#E8E0D5] bg-[#FAF8F5] p-3.5 space-y-1">
             <p className="font-semibold text-[#603132]">Independent Student Project</p>
             <p className="text-[#6B5E58] leading-relaxed">
-              Operated independently by Class 5E students of KV New Cantt Prayagraj. Not an official school or KVS portal.
+              Built by Class 5E students of KV New Cantt Prayagraj. Not an official school or KVS portal.
             </p>
           </div>
         </div>
