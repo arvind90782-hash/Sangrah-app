@@ -290,22 +290,8 @@ export function DigitalNotebookView({
 
   async function loadReaderNotebook(subjectId: string, jumpToTaskId?: string) {
     if (!subjectId) return;
-    const cacheKey = `sangrah_reader_v3_${subjectId}`;
-    let hasCached = false;
-    try {
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        const cached = JSON.parse(raw) as PdfCompilationPayload;
-        if (cached?.entries) {
-          setReaderPayload(cached);
-          setLoadingReader(false);
-          hasCached = true;
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-    if (!hasCached) setLoadingReader(true);
+    setLoadingReader(true);
+    setExpandedSubjects((prev) => ({ ...prev, [subjectId]: true }));
     try {
       const [payload, tree] = await Promise.all([
         api.getPdfCompilationPayload({
@@ -315,17 +301,11 @@ export function DigitalNotebookView({
         api.getSubjectNotebookTree(subjectId).catch(() => null),
       ]);
       setReaderPayload(payload);
-      setExpandedSubjects((prev) => ({ ...prev, [subjectId]: true }));
       if (tree) {
         setNotebookTree(tree);
         if (tree.chapters.length > 0) {
           setExpandedChapters((prev) => ({ ...prev, [tree.chapters[0].id]: true }));
         }
-      }
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(payload));
-      } catch {
-        // ignore storage quota
       }
       if (jumpToTaskId) {
         let idx = 0;
@@ -339,13 +319,11 @@ export function DigitalNotebookView({
           idx += entry.pages.length;
         }
         if (!found) setCurrentPageIndex(0);
-      } else if (!hasCached) {
+      } else {
         setCurrentPageIndex(0);
       }
     } catch (err) {
-      if (!hasCached) {
-        onToast('error', err instanceof Error ? err.message : 'Failed to load notebook');
-      }
+      onToast('error', err instanceof Error ? err.message : 'Failed to load notebook');
     } finally {
       setLoadingReader(false);
     }
@@ -369,6 +347,7 @@ export function DigitalNotebookView({
       for (const detail of details) {
         if (!detail) continue;
         const hasNotebookSlots = (detail.selections?.length ?? 0) > 0;
+        // Hide unapproved student-created uploads from Work Management until Admin creates or approves them
         const isUnapprovedStudentUpload =
           detail.status === 'awaiting_review' && detail.created_by !== user.id && !hasNotebookSlots;
         if (isUnapprovedStudentUpload) continue;
@@ -515,34 +494,6 @@ export function DigitalNotebookView({
   }, [isOwner, viewMode, selectedTaskId]);
 
   // PDF Exports
-  async function saveOrDownloadPdfBlob(blob: Blob, previewUrl: string, filename: string) {
-    const nativeBridge = (window as unknown as {
-      SangrahNative?: { savePdfBase64?: (name: string, b64: string) => boolean };
-    }).SangrahNative;
-    if (nativeBridge?.savePdfBase64) {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || '');
-          const idx = dataUrl.indexOf(',');
-          resolve(idx !== -1 ? dataUrl.slice(idx + 1) : dataUrl);
-        };
-        reader.onerror = () => reject(new Error('Failed to encode PDF for Android download'));
-        reader.readAsDataURL(blob);
-      });
-      nativeBridge.savePdfBase64(filename, base64);
-      URL.revokeObjectURL(previewUrl);
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = previewUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(previewUrl), 4000);
-  }
-
   async function handleDownloadFullNotebookPdf() {
     if (!readerPayload || readerPages.length === 0) {
       onToast('info', 'No pages ready to export yet.');
@@ -551,7 +502,13 @@ export function DigitalNotebookView({
     setDownloadingPdf('subject');
     try {
       const result = await generateClassworkPdf(readerPayload);
-      await saveOrDownloadPdfBlob(result.blob, result.previewUrl, result.filename);
+      const a = document.createElement('a');
+      a.href = result.previewUrl;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(result.previewUrl), 4000);
       onToast('success', `Exported ${result.filename}`);
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'PDF export failed');
@@ -574,7 +531,13 @@ export function DigitalNotebookView({
         warnings: [],
       };
       const result = await generateClassworkPdf(taskPayload);
-      await saveOrDownloadPdfBlob(result.blob, result.previewUrl, result.filename);
+      const a = document.createElement('a');
+      a.href = result.previewUrl;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(result.previewUrl), 4000);
       onToast('success', `Exported ${result.filename}`);
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Chapter PDF export failed');
@@ -955,6 +918,7 @@ export function DigitalNotebookView({
         .slice(0, batchSelectedPages.length)
         .map((t) => ({ taskId: t.task.id, slotNumber: t.slot.slot_number }));
 
+      // Create new slots inside the chosen chapter for remaining selected student photos
       const extraNeeded = batchSelectedPages.length - targets.length;
       if (extraNeeded > 0) {
         for (let i = 0; i < extraNeeded; i += 1) {
@@ -1118,15 +1082,17 @@ export function DigitalNotebookView({
   }, [draftSelections]);
 
   // Inline Quick Uploader
-  async function handleQuickFilesSelected(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
+  async function handleQuickFilesSelected(fileList: FileList | File[] | null) {
+    const rawFiles = fileList ? Array.from(fileList) : [];
+    if (rawFiles.length === 0) return;
     const prepared: PreparedNotebookImage[] = [];
-    for (const f of Array.from(fileList)) {
-      try {
-        prepared.push(await prepareNotebookImage(f));
-      } catch (err) {
-        onToast('error', err instanceof Error ? err.message : `Skipped ${f.name}`);
-      }
+    for (let i = 0; i < rawFiles.length; i += 3) {
+      const chunk = rawFiles.slice(i, i + 3);
+      const res = await Promise.allSettled(chunk.map((f) => prepareNotebookImage(f)));
+      res.forEach((r, idx) => {
+        if (r.status === 'fulfilled') prepared.push(r.value);
+        else onToast('error', r.reason instanceof Error ? r.reason.message : `Skipped ${chunk[idx]?.name || 'file'}`);
+      });
     }
     if (prepared.length > 0) {
       setQuickImages((prev) => [...prev, ...prepared]);
@@ -2149,8 +2115,9 @@ export function DigitalNotebookView({
                   multiple
                   className="hidden"
                   onChange={(e) => {
-                    void handleQuickFilesSelected(e.target.files);
+                    const picked = Array.from(e.target.files || []);
                     e.target.value = '';
+                    void handleQuickFilesSelected(picked);
                   }}
                 />
                 <p className="text-xs text-zinc-600">
@@ -3005,6 +2972,7 @@ export function DigitalNotebookView({
                     <button
                       type="button"
                       onClick={() => setBatchFillOpen(false)}
+                      aria-label="Close Student Uploads modal"
                       className="text-zinc-400 hover:text-zinc-700"
                     >
                       <X className="w-5 h-5" />

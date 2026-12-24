@@ -24,6 +24,64 @@ export interface ToastMessage {
   text: string;
 }
 
+export function UserAvatar({
+  name,
+  photoUrl,
+  size = 'md',
+  className = '',
+}: {
+  name?: string | null;
+  photoUrl?: string | null;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [photoUrl]);
+
+  const sizeClass =
+    size === 'xs'
+      ? 'w-6 h-6 text-[10px]'
+      : size === 'sm'
+        ? 'w-8 h-8 text-xs'
+        : size === 'lg'
+          ? 'w-12 h-12 text-base'
+          : size === 'xl'
+            ? 'w-20 h-20 text-2xl'
+            : 'w-9 h-9 text-sm';
+
+  const initial = ((name || 'S').trim().slice(0, 1) || 'S').toUpperCase();
+  const validSrc = photoUrl && photoUrl.trim().length > 0 && !failed ? photoUrl : null;
+
+  return (
+    <span
+      className={`${sizeClass} rounded-full overflow-hidden border-[1.5px] border-[#1E1414] bg-[#D7B56D] text-[#1E1414] font-bold inline-flex items-center justify-center shrink-0 select-none ${className}`}
+    >
+      {validSrc ? (
+        <img
+          src={validSrc}
+          alt={name || 'Profile photo'}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        initial
+      )}
+    </span>
+  );
+}
+
+export function SangrahLoader({ label = 'Loading…' }: { label?: string }) {
+  return (
+    <div className="rounded-2xl border-[1.5px] border-[#1E1414] bg-[#FFFDF9] p-8 flex flex-col items-center justify-center gap-3 shadow-[3px_3px_0px_#1E1414]">
+      <div className="h-8 w-8 rounded-full border-3 border-[#E8E0D5] border-t-[#603132] animate-spin" />
+      <p className="text-xs font-bold text-[#603132]">{label}</p>
+    </div>
+  );
+}
+
 export function ToastContainer({
   toasts,
   onDismiss,
@@ -373,22 +431,6 @@ export function ImageLightbox({
           }}
           className="max-h-[82vh] max-w-[92vw] object-contain rounded shadow-2xl"
         />
-      </div>
-    </div>
-  );
-}
-
-export function SangrahLoader({ label = 'Opening your notebook…' }: { label?: string }) {
-  return (
-    <div className="rounded-3xl border border-[#E8E0D5] bg-white p-8 flex flex-col items-center justify-center text-center min-h-[240px] space-y-4">
-      <div className="relative w-14 h-14 flex items-center justify-center">
-        <span className="absolute inset-0 rounded-full border-4 border-[#F5EFE6]" />
-        <span className="absolute inset-0 rounded-full border-4 border-t-[#603132] border-r-[#D7B56D] border-b-transparent border-l-transparent animate-spin" />
-        <span className="font-devanagari text-lg font-bold text-[#603132]">स</span>
-      </div>
-      <div className="space-y-1">
-        <p className="text-sm font-bold text-[#603132]">{label}</p>
-        <p className="text-xs text-[#6B5E58]">Class 5E · Sangrah</p>
       </div>
     </div>
   );

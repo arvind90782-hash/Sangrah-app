@@ -23,7 +23,7 @@ import type {
   TaskRecord,
 } from '../types/classwork';
 import userDashboardUpload from '../assets/images/user_dashboard_upload.webp';
-import { api, isNativeCapacitor } from '../services/api';
+import { api } from '../services/api';
 import { formatAcademicDate, getTodayIstDate } from '../utils/academicDate';
 import {
   prepareNotebookImage,
@@ -362,8 +362,9 @@ export function UploadWorkView({
 
   const activeExistingTask = existingTasks.find((t) => t.id === selectedTaskId) || null;
 
-  async function handleFileSelect(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
+  async function handleFileSelect(fileList: FileList | File[] | null) {
+    const rawFiles = fileList ? Array.from(fileList) : [];
+    if (rawFiles.length === 0) return;
     setFormError(null);
     setProcessingImages(true);
     const added: UploadQueueItem[] = [];
@@ -371,55 +372,46 @@ export function UploadWorkView({
 
     try {
       const remainingSlots = Math.max(0, 60 - images.length);
-      const filesToProcess = Array.from(fileList).slice(0, remainingSlots);
-      if (fileList.length > remainingSlots) {
+      const filesToProcess = rawFiles.slice(0, remainingSlots);
+      if (rawFiles.length > remainingSlots) {
         errors.push('Maximum 60 notebook pages allowed per submission.');
       }
 
-      for (let i = 0; i < filesToProcess.length; i += 4) {
-        const batch = filesToProcess.slice(i, i + 4);
-        const results = await Promise.all(
-          batch.map(async (file) => {
-            try {
-              if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-                if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
-                  throw new Error(`PDF "${file.name}" must be between 1 B and 15 MB.`);
-                }
-                const pdfFile =
-                  file.type === 'application/pdf'
-                    ? file
-                    : new File([file], file.name, { type: 'application/pdf' });
-                return {
-                  ok: true as const,
-                  item: {
-                    id: crypto.randomUUID(),
-                    file: pdfFile,
-                    previewUrl: URL.createObjectURL(pdfFile),
-                    originalName: pdfFile.name,
-                    originalSize: pdfFile.size,
-                    compressedSize: pdfFile.size,
-                    width: 1240,
-                    height: 1754,
-                    rotation: 0 as const,
-                    isPdf: true,
-                    notebookPageNumber: null,
-                  },
-                };
+      const COMPRESS_BATCH = 3;
+      for (let i = 0; i < filesToProcess.length; i += COMPRESS_BATCH) {
+        const chunk = filesToProcess.slice(i, i + COMPRESS_BATCH);
+        const results = await Promise.allSettled(
+          chunk.map(async (file): Promise<UploadQueueItem> => {
+            if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+              if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
+                throw new Error(`PDF "${file.name}" must be between 1 B and 15 MB.`);
               }
-              const prepared = await prepareNotebookImage(file);
-              return { ok: true as const, item: { ...prepared, notebookPageNumber: null } };
-            } catch (err) {
+              const pdfFile =
+                file.type === 'application/pdf'
+                  ? file
+                  : new File([file], file.name, { type: 'application/pdf' });
               return {
-                ok: false as const,
-                error: err instanceof Error ? err.message : `Failed to process ${file.name}`,
+                id: crypto.randomUUID(),
+                file: pdfFile,
+                previewUrl: URL.createObjectURL(pdfFile),
+                originalName: pdfFile.name,
+                originalSize: pdfFile.size,
+                compressedSize: pdfFile.size,
+                width: 1240,
+                height: 1754,
+                rotation: 0,
+                isPdf: true,
+                notebookPageNumber: null,
               };
             }
+            const prepared = await prepareNotebookImage(file);
+            return { ...prepared, notebookPageNumber: null };
           })
         );
-        for (const r of results) {
-          if (r.ok) added.push(r.item);
-          else errors.push(r.error);
-        }
+        results.forEach((res, idx) => {
+          if (res.status === 'fulfilled') added.push(res.value);
+          else errors.push(res.reason instanceof Error ? res.reason.message : `Failed to process ${chunk[idx]?.name || 'file'}`);
+        });
       }
 
       if (added.length > 0) {
@@ -1209,8 +1201,9 @@ export function UploadWorkView({
                 accept="image/jpeg,image/png,image/webp"
                 capture="environment"
                 onChange={(e) => {
-                  void handleFileSelect(e.currentTarget.files);
+                  const picked = Array.from(e.currentTarget.files || []);
                   e.currentTarget.value = '';
+                  void handleFileSelect(picked);
                 }}
                 className="sr-only"
               />
@@ -1221,49 +1214,17 @@ export function UploadWorkView({
                 accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                 multiple
                 onChange={(e) => {
-                  void handleFileSelect(e.currentTarget.files);
+                  const picked = Array.from(e.currentTarget.files || []);
                   e.currentTarget.value = '';
+                  void handleFileSelect(picked);
                 }}
                 className="sr-only"
               />
               <button
                 type="button"
                 disabled={processingImages}
-                onClick={() => {
-                  const nativeBridge = (
-                    window as unknown as {
-                      SangrahNative?: { capturePhoto?: () => void };
-                      __sangrahCameraResult?: (b64: string | null, err: string | null) => void;
-                    }
-                  );
-                  if (!isNativeCapacitor() || !nativeBridge.SangrahNative?.capturePhoto) {
-                    cameraInputRef.current?.click();
-                    return;
-                  }
-                  nativeBridge.__sangrahCameraResult = async (b64, err) => {
-                    nativeBridge.__sangrahCameraResult = undefined;
-                    if (err) {
-                      if (!err.toLowerCase().includes('cancel')) {
-                        onToast('error', err);
-                      }
-                      return;
-                    }
-                    if (!b64) return;
-                    try {
-                      const binary = atob(b64);
-                      const bytes = new Uint8Array(binary.length);
-                      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-                      const file = new File([bytes], `notebook-${Date.now()}.jpg`, { type: 'image/jpeg' });
-                      const dt = new DataTransfer();
-                      dt.items.add(file);
-                      await handleFileSelect(dt.files);
-                    } catch {
-                      onToast('error', 'Could not read captured photo.');
-                    }
-                  };
-                  nativeBridge.SangrahNative.capturePhoto();
-                }}
-                className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-[#603132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4A2526] disabled:opacity-50 whitespace-nowrap"
+                onClick={() => cameraInputRef.current?.click()}
+                className="min-h-[44px] inline-flex items-center gap-2 rounded-lg bg-[#603132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4A2526] disabled:opacity-50 whitespace-nowrap"
               >
                 <Camera className="w-4 h-4" />
                 <span>{processingImages ? 'Optimising photos...' : 'Take Photo'}</span>

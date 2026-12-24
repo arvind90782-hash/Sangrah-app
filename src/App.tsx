@@ -15,16 +15,18 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthSessionResponse, SubjectRecord } from './types/classwork';
-import { api, invalidateApiCache, setMemoryBearerToken } from './services/api';
+import { api, invalidateApiCache, resolveApiUrl, setMemoryBearerToken } from './services/api';
 import { signOutFirebase } from './services/firebase';
 import { getTodayIstDate, isValidAcademicDate } from './utils/academicDate';
+import { DEFAULT_LIVE_APP_CONFIG, mergeLiveAppConfig, type LiveAppConfig } from './utils/appConfig';
 import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
 import { SplashReveal } from './components/SplashReveal';
 import { SuccessCelebrationModal } from './components/SuccessCelebrationModal';
-import { SangrahLoader, ToastContainer, type ToastMessage } from './components/ui/CommonUI';
+import { SangrahLoader, ToastContainer, UserAvatar, type ToastMessage } from './components/ui/CommonUI';
 import { MobileBottomNav } from './components/ui/MobileBottomNav';
 import { SchoolEmblem } from './components/ui/SchoolEmblem';
+import { UpdateBanner } from './components/ui/UpdateBanner';
 
 const AdminPanelView = lazy(() => import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView })));
 const DailyWorkView = lazy(() => import('./components/DailyWorkView').then((m) => ({ default: m.DailyWorkView })));
@@ -186,6 +188,35 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [celebration, setCelebration] = useState<{ title: string; subtitle?: string } | null>(null);
+  const [appConfig, setAppConfig] = useState<LiveAppConfig>(DEFAULT_LIVE_APP_CONFIG);
+
+  const refreshAppConfig = useCallback(async () => {
+    try {
+      const res = await api.getAppConfig();
+      const merged = mergeLiveAppConfig(res.config);
+      setAppConfig(merged);
+      try {
+        if (!localStorage.getItem('sangrah_ui_theme')) {
+          document.documentElement.dataset.theme = merged.default_theme;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    } catch {
+      // keep current config silently when offline
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAppConfig();
+    const interval = setInterval(() => void refreshAppConfig(), 30_000);
+    const onFocus = () => void refreshAppConfig();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refreshAppConfig]);
 
   useEffect(() => {
     try {
@@ -335,9 +366,16 @@ export default function App() {
     setMemoryBearerToken(null);
     writeCachedSession(null);
     writeCachedSubjects([]);
+    try {
+      localStorage.removeItem('sangrah_native_token');
+    } catch {
+      // ignore storage errors
+    }
     invalidateApiCache();
-    await signOutFirebase();
+    await signOutFirebase().catch(() => undefined);
     await api.logout().catch(() => undefined);
+    setSession(FALLBACK_DEFAULT_SESSION);
+    setSubjects([]);
     setMobileDrawerOpen(false);
     await refreshSession();
     navigateToTab('dashboard');
@@ -493,11 +531,19 @@ export default function App() {
         </nav>
 
         <div className="p-4 border-t border-white/12 space-y-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-white truncate">{user.display_name}</p>
-            <p className="text-xs text-[#D7B56D] truncate">
-              {isOwner ? 'Archive Owner · Class 5E' : `Class 5E · Roll ${user.roll_number}`}
-            </p>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <UserAvatar
+              name={user.display_name}
+              photoUrl={user.profile_photo_url ? resolveApiUrl(user.profile_photo_url) : null}
+              size="sm"
+              className="border-white/70"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white truncate">{user.display_name}</p>
+              <p className="text-xs text-[#D7B56D] truncate">
+                {isOwner ? 'Archive Owner · Class 5E' : `Class 5E · Roll ${user.roll_number}`}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -558,11 +604,13 @@ export default function App() {
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
               aria-label="Open app menu"
-              className="h-9 px-2.5 rounded-full bg-white/15 border border-white/25 inline-flex items-center gap-2 text-xs font-semibold text-white active:scale-95"
+              className="h-9 px-2 rounded-full bg-white/15 border border-white/25 inline-flex items-center gap-2 text-xs font-semibold text-white active:scale-95"
             >
-              <span className="w-6 h-6 rounded-full bg-[#D7B56D] text-[#1E1414] border border-[#1E1414] font-bold text-[11px] inline-flex items-center justify-center shrink-0">
-                {(user.display_name || 'S').slice(0, 1).toUpperCase()}
-              </span>
+              <UserAvatar
+                name={user.display_name}
+                photoUrl={user.profile_photo_url ? resolveApiUrl(user.profile_photo_url) : null}
+                size="xs"
+              />
               <span className="max-w-[72px] truncate hidden xs:inline">{user.display_name.split(' ')[0]}</span>
               <LayoutGrid className="w-3.5 h-3.5 text-[#D7B56D]" />
             </button>
@@ -588,9 +636,11 @@ export default function App() {
             </div>
             <div className="px-5 py-3 border-b border-[#F0E9DF] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-[#603132] text-[#D7B56D] font-bold text-base flex items-center justify-center shrink-0">
-                  {(user.display_name || 'S').slice(0, 1).toUpperCase()}
-                </div>
+                <UserAvatar
+                  name={user.display_name}
+                  photoUrl={user.profile_photo_url ? resolveApiUrl(user.profile_photo_url) : null}
+                  size="md"
+                />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-[#2A1718] truncate">{user.display_name}</p>
                   <p className="text-xs font-medium text-[#6B5E58] truncate">
@@ -687,12 +737,15 @@ export default function App() {
           </div>
         </header>
 
+        <UpdateBanner config={appConfig} isNativeApp={true} />
+
         <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 pb-24 lg:pb-10">
           <div key={activeTab} className="section-enter" data-section={activeTab} data-direction={sectionDirection}>
           {activeTab === 'dashboard' ? (
             <DashboardView
               user={user}
               selectedDate={selectedDate}
+              appConfig={appConfig}
               onChangeDate={setSelectedDate}
               onNavigate={(tab) => {
                 if (tab === 'upload') setUploadContext({ date: selectedDate });
@@ -787,6 +840,8 @@ export default function App() {
                   user={user}
                   classInfo={activeSession.classInfo}
                   subjects={subjects}
+                  appConfig={appConfig}
+                  onConfigSaved={(next) => setAppConfig(next)}
                   onRefreshSession={refreshSession}
                   onRefreshSubjects={refreshSubjects}
                   onOpenTaskInNotebook={handleOpenTaskInNotebook}
