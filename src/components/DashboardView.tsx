@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
+  Award,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -9,17 +9,44 @@ import {
   FileText,
   FolderOpen,
   Sparkles,
+  Trophy,
   Upload,
 } from 'lucide-react';
-import type { DashboardSummary, StudentProfile } from '../types/classwork';
+import type { DashboardSummary, ScoreboardEntry, StudentProfile } from '../types/classwork';
 import emptyArchiveBooks from '../assets/images/empty_archive_books_1796037651926.jpg';
+import kvsCampusHero from '../assets/images/kvs_campus_hero_1796037651996.jpg';
+import studentNotebookDesk from '../assets/images/student_notebook_desk_1796037650764.jpg';
 import userSchoolHero from '../assets/images/user_school_hero.png';
 import userDashboardUpload from '../assets/images/user_dashboard_upload.webp';
+import coverEng from '../assets/subjects/eng.jpg';
+import coverEvs from '../assets/subjects/evs.jpg';
+import coverMat from '../assets/subjects/mat.jpg';
+import coverCmp from '../assets/subjects/cmp.jpg';
 import { api, resolveApiUrl } from '../services/api';
 import { formatAcademicDate, formatIstTimestamp } from '../utils/academicDate';
 import { formatBytes } from '../utils/notebookRules';
 import { DateNavigator, EmptyState } from './ui/CommonUI';
+import { NotebookCarousel, type CarouselCardItem } from './ui/NotebookCarousel';
 import { SchoolEmblem } from './ui/SchoolEmblem';
+
+function getSubjectCoverImage(code: string): string {
+  switch (code.toUpperCase()) {
+    case 'ENG':
+      return coverEng;
+    case 'EVS':
+      return coverEvs;
+    case 'HIN':
+      return studentNotebookDesk;
+    case 'MAT':
+      return coverMat;
+    case 'CMP':
+      return coverCmp;
+    case 'MUS':
+      return kvsCampusHero;
+    default:
+      return emptyArchiveBooks;
+  }
+}
 
 function readCachedDashboard(date: string): DashboardSummary | null {
   try {
@@ -47,9 +74,27 @@ export function DashboardView({
   onOpenSubjectNotebook: (subjectId: string) => void;
   onOpenTaskInNotebook: (taskId: string) => void;
 }) {
+  const isOwner = user.role === 'owner';
   const [summary, setSummary] = useState<DashboardSummary | null>(() => readCachedDashboard(selectedDate));
+  const [scoreboard, setScoreboard] = useState<ScoreboardEntry[]>([]);
+  const [showAllScoreboard, setShowAllScoreboard] = useState(false);
   const [loading, setLoading] = useState(() => !readCachedDashboard(selectedDate));
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listScoreboard()
+      .then((res) => {
+        if (active) setScoreboard(res.scoreboard ?? []);
+      })
+      .catch(() => {
+        // scoreboard falls back silently if offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -92,8 +137,8 @@ export function DashboardView({
 
   return (
     <div className="space-y-4">
-      {/* Compact Native App Hero Card — Deep Maroon KVS Identity */}
-      <section className="relative rounded-2xl overflow-hidden bg-[#603132] text-white shadow-sm border border-[#4C2526]">
+      {/* Compact Native App Hero Card — Soft Neobrutalism Bento */}
+      <section className="relative rounded-[22px] overflow-hidden bg-[var(--sangrah-primary,#603132)] text-white border-[1.5px] border-[#1E1414] shadow-[3px_3px_0px_#1E1414]">
         <img
           src={userSchoolHero}
           alt="Kendriya Vidyalaya New Cantt Prayagraj school entrance facade"
@@ -104,7 +149,7 @@ export function DashboardView({
             <div className="flex items-center gap-2.5 min-w-0">
               <SchoolEmblem size="sm" />
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#D7B56D]">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#D7B56D]">
                   Class 5E · KV New Cantt
                 </p>
                 <h1 className="font-display text-lg sm:text-xl font-bold text-white truncate">
@@ -115,19 +160,19 @@ export function DashboardView({
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full bg-white/12 border border-[#D7B56D]/40 px-2.5 py-0.5 text-[10px] font-semibold text-[#D7B56D]">
-              {user.role === 'owner' ? 'Owner' : `Roll ${user.roll_number}`}
+            <span className="shrink-0 rounded-full bg-white/15 border border-[#D7B56D]/60 px-2.5 py-0.5 text-[10px] font-bold text-[#D7B56D]">
+              {isOwner ? 'Owner' : `Roll ${user.roll_number}`}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-white/95 text-[#2A1718] rounded-xl p-0.5 shadow-xs">
+            <div className="bg-[#FFFDF9] text-[#1E1414] rounded-full px-1 py-0.5 border-[1.5px] border-[#1E1414] shadow-[2px_2px_0px_#1E1414]">
               <DateNavigator date={selectedDate} onChange={onChangeDate} label="Dashboard academic date" />
             </div>
             <button
               type="button"
               onClick={() => onNavigate('upload')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#D7B56D] px-3.5 py-1.5 text-xs font-bold text-[#3D1C1D] shadow-xs active:scale-95"
+              className="bento-btn min-h-[38px] inline-flex items-center gap-1.5 bg-[#D7B56D] px-4 py-1.5 text-xs text-[#1E1414]"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Upload</span>
@@ -137,16 +182,16 @@ export function DashboardView({
       </section>
 
       {error ? (
-        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
+        <div role="alert" className="bento-card-soft bg-red-50 px-4 py-3 text-xs font-bold text-red-900">
           {error}
         </div>
       ) : null}
 
-      {/* Compact 2x2 / 4-col Native App Stat Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {/* Bento 2x2 / 4-col Stat Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {loading || !summary ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-[#E8E0D5] bg-white p-3.5 animate-pulse">
+            <div key={i} className="bento-card p-3.5 animate-pulse">
               <div className="h-3 w-16 bg-[#EFE8DD] rounded" />
               <div className="mt-2.5 h-5 w-8 bg-[#EFE8DD] rounded" />
             </div>
@@ -156,78 +201,78 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('daily')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
+              className="bento-card text-left p-3.5 bg-[#FBF6EA] active:translate-x-[2px] active:translate-y-[2px]"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Today&apos;s Lessons</span>
-                <span className="w-6 h-6 rounded-lg bg-[#FBF6EA] text-[#603132] inline-flex items-center justify-center shrink-0">
+                <span className="text-[11px] font-bold text-[#4A3634] truncate">Today&apos;s Lessons</span>
+                <span className="w-7 h-7 rounded-xl bg-[#FFFDF9] border-[1.5px] border-[#1E1414] text-[#603132] inline-flex items-center justify-center shrink-0">
                   <CalendarDays className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-2xl font-bold text-[#1E1414] tabular-nums">
                 {summary.todayTaskCount}
               </p>
-              <p className="mt-0.5 text-[10px] text-[#6B5E58] truncate">{formatAcademicDate(selectedDate)}</p>
+              <p className="mt-0.5 text-[10px] font-semibold text-[#6B5E58] truncate">{formatAcademicDate(selectedDate)}</p>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('notebook')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
+              className="bento-card text-left p-3.5 bg-[#E6E0F8] active:translate-x-[2px] active:translate-y-[2px]"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Waiting Check</span>
-                <span className="w-6 h-6 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
+                <span className="text-[11px] font-bold text-[#2D2246] truncate">Waiting Check</span>
+                <span className="w-7 h-7 rounded-xl bg-[#FFFDF9] border-[1.5px] border-[#1E1414] text-[#523A78] inline-flex items-center justify-center shrink-0">
                   <Clock className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-2xl font-bold text-[#1E1414] tabular-nums">
                 {summary.pendingReviewCount}
               </p>
-              <p className="mt-0.5 text-[10px] text-[#6B5E58]">Being reviewed</p>
+              <p className="mt-0.5 text-[10px] font-semibold text-[#473869]">Being reviewed</p>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('notebook')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
+              className="bento-card text-left p-3.5 bg-[#FFFDF9] active:translate-x-[2px] active:translate-y-[2px]"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Pages Needed</span>
-                <span className="w-6 h-6 rounded-lg bg-orange-50 text-orange-700 inline-flex items-center justify-center shrink-0">
+                <span className="text-[11px] font-bold text-[#4A3634] truncate">Pages Needed</span>
+                <span className="w-7 h-7 rounded-xl bg-[#FFE6C9] border-[1.5px] border-[#1E1414] text-[#9A3412] inline-flex items-center justify-center shrink-0">
                   <Sparkles className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-2xl font-bold text-[#1E1414] tabular-nums">
                 {summary.missingNotebookPagesCount}
               </p>
-              <p className="mt-0.5 text-[10px] text-[#6B5E58]">Not uploaded yet</p>
+              <p className="mt-0.5 text-[10px] font-semibold text-[#6B5E58]">Not uploaded yet</p>
             </button>
 
             <button
               type="button"
               onClick={() =>
-                user.role === 'owner' && (summary.pendingStudentsCount > 0 || summary.openReportsCount > 0)
+                isOwner && (summary.pendingStudentsCount > 0 || summary.openReportsCount > 0)
                   ? onNavigate('admin')
                   : onNavigate('notebook')
               }
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
+              className="bento-card text-left p-3.5 bg-[#D9F2D0] active:translate-x-[2px] active:translate-y-[2px]"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">
-                  {user.role === 'owner' ? 'Pending Requests' : 'Ready PDFs'}
+                <span className="text-[11px] font-bold text-[#123E10] truncate">
+                  {isOwner ? 'Pending Requests' : 'Ready PDFs'}
                 </span>
-                <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#128807] inline-flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-xl bg-[#FFFDF9] border-[1.5px] border-[#1E1414] text-[#128807] inline-flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-1.5 font-display text-xl font-bold text-[#128807] tabular-nums">
-                {user.role === 'owner'
+              <p className="mt-1.5 font-display text-2xl font-bold text-[#123E10] tabular-nums">
+                {isOwner
                   ? summary.pendingStudentsCount + summary.openReportsCount
                   : summary.recentPdfs.length}
               </p>
-              <p className="mt-0.5 text-[10px] text-[#6B5E58] truncate">
-                {user.role === 'owner'
+              <p className="mt-0.5 text-[10px] font-semibold text-[#1E5619] truncate">
+                {isOwner
                   ? `${summary.pendingStudentsCount} join · ${summary.openReportsCount} reports`
                   : 'Download & revise'}
               </p>
@@ -236,76 +281,137 @@ export function DashboardView({
         )}
       </div>
 
-      {/* Horizontal Subject Carousel on Mobile / Grid on Desktop */}
-      <section aria-labelledby="subjects-heading" className="space-y-3">
+      {/* Dribbble 21820967 Animated Horizontal Subject Carousel — Class 5E Notebooks */}
+      <section aria-labelledby="subjects-heading" className="bento-card bg-[#FFFDF9] p-4 space-y-3 overflow-hidden">
         <div className="flex items-center justify-between px-0.5">
           <div>
-            <h2 id="subjects-heading" className="text-base font-bold text-[#603132]">
+            <h2 id="subjects-heading" className="font-display text-base font-bold text-[#1E1414]">
               Class 5E Notebooks
             </h2>
-            <p className="text-[11px] text-[#6B5E58]">Tap a subject to open its Digital Notebook</p>
+            <p className="text-[11px] font-medium text-[#6B5E58]">Swipe and tap any notebook to open pages</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('notebook')}
-            className="text-xs font-semibold text-[#603132] inline-flex items-center gap-1"
+            className="bento-pill px-3 py-1 bg-[#FBF6EA] text-[11px] font-bold text-[#1E1414] inline-flex items-center gap-1"
           >
             <span>Open All</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3 h-3" />
           </button>
         </div>
 
-        <div className="flex lg:grid lg:grid-cols-3 gap-2.5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 -mx-3 px-3 lg:mx-0 lg:px-0">
-          {(summary?.subjects ?? []).map((subj) => (
-            <div
-              key={subj.id}
-              className="snap-start shrink-0 w-[205px] lg:w-auto rounded-2xl border border-[#E8E0D5] bg-white p-3.5 flex flex-col justify-between gap-2.5 shadow-2xs"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-[#FBF6EA] border border-[#D7B56D]/50 font-mono text-[10px] font-bold text-[#603132]">
-                    {subj.code}
-                  </span>
-                  <span className="text-[11px] text-[#6B5E58] tabular-nums">
-                    {subj.totalTaskCount} {subj.totalTaskCount === 1 ? 'lesson' : 'lessons'}
-                  </span>
-                </div>
-                <h3 className="mt-2.5 text-sm font-bold text-[#2C1B1B] leading-snug truncate">
-                  {subj.name}
-                </h3>
-                <p className="mt-1 text-[11px] text-[#6B5E58] tabular-nums">
-                  <span className="text-[#128807] font-semibold">{subj.finalisedTaskCount} ready</span>
-                  {subj.missingPagesCount > 0 ? (
-                    <span className="text-[#C2410C] font-semibold"> · {subj.missingPagesCount} missing</span>
-                  ) : null}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 pt-2 border-t border-[#F2ECE3]">
-                <button
-                  type="button"
-                  onClick={() => onOpenSubjectDaily(subj.id)}
-                  className="flex-1 min-h-[36px] px-2.5 py-1.5 text-[11px] font-semibold text-[#4A3E3A] bg-[#FAF8F5] border border-[#E8E0D5] rounded-xl active:scale-95"
-                >
-                  Daily
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenSubjectNotebook(subj.id)}
-                  className="flex-1 min-h-[36px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-bold text-white bg-[#603132] rounded-xl active:scale-95"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Notebook</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+        {(summary?.subjects ?? []).length > 0 ? (
+          <NotebookCarousel
+            activeWidth={240}
+            inactiveWidth={145}
+            cardHeight={218}
+            gap={9}
+            borderRadius={24}
+            items={(summary?.subjects ?? []).map(
+              (subj): CarouselCardItem => ({
+                id: subj.id,
+                title: subj.short_name || subj.name,
+                subtitle: `${subj.totalTaskCount} ${subj.totalTaskCount === 1 ? 'chapter' : 'chapters'}${
+                  subj.missingPagesCount > 0 ? ` · ${subj.missingPagesCount} missing` : ''
+                }`,
+                badge: `${subj.finalisedTaskCount} ready`,
+                imageSrc: getSubjectCoverImage(subj.code),
+                onSelect: () => onOpenSubjectNotebook(subj.id),
+                onSecondaryAction: () => onOpenSubjectDaily(subj.id),
+                secondaryLabel: 'Daily',
+              })
+            )}
+          />
+        ) : (
+          <div className="h-[218px] rounded-[24px] bg-[#FAF8F5] border-[1.5px] border-dashed border-[#D8CBB8] animate-pulse" />
+        )}
       </section>
 
+      {/* Class 5E Student Scoreboard — Privacy-Safe Public Ranks */}
+      {scoreboard.length > 0 ? (
+        <section aria-labelledby="scoreboard-heading" className="bento-card bg-[#FFFDF9] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-[#FFE6C9] border-[1.5px] border-[#1E1414] text-[#9A3412] inline-flex items-center justify-center shrink-0">
+                <Trophy className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="scoreboard-heading" className="font-display text-base font-bold text-[#1E1414] truncate">
+                  Class 5E Scoreboard
+                </h2>
+                <p className="text-[11px] font-medium text-[#6B5E58]">Top neat notebook contributors</p>
+              </div>
+            </div>
+            {scoreboard.length > 5 ? (
+              <button
+                type="button"
+                onClick={() => setShowAllScoreboard((v) => !v)}
+                className="bento-pill px-3 py-1 bg-[#E6E0F8] text-[11px] font-bold text-[#1E1414]"
+              >
+                {showAllScoreboard ? 'Show Top 5' : `See All (${scoreboard.length})`}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {(showAllScoreboard ? scoreboard : scoreboard.slice(0, 5)).map((entry) => {
+              const isMe = entry.student_id === user.id;
+              const rankBg =
+                entry.rank === 1
+                  ? 'bg-[#FDE68A]'
+                  : entry.rank === 2
+                    ? 'bg-[#E5E7EB]'
+                    : entry.rank === 3
+                      ? 'bg-[#FED7AA]'
+                      : 'bg-[#FAF8F5]';
+              return (
+                <div
+                  key={entry.student_id}
+                  className={`rounded-2xl border-[1.5px] border-[#1E1414] px-3 py-2.5 flex items-center justify-between gap-2.5 ${
+                    isMe ? 'bg-[#D9F2D0] shadow-[2px_2px_0px_#1E1414]' : 'bg-[#FFFDF9]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-7 h-7 rounded-full border-[1.5px] border-[#1E1414] text-xs font-bold text-[#1E1414] inline-flex items-center justify-center shrink-0 tabular-nums ${rankBg}`}
+                    >
+                      #{entry.rank}
+                    </span>
+                    {entry.profile_photo_url ? (
+                      <img
+                        src={resolveApiUrl(entry.profile_photo_url)}
+                        alt={entry.public_name}
+                        className="w-8 h-8 rounded-full object-cover border-[1.5px] border-[#1E1414] shrink-0"
+                      />
+                    ) : (
+                      <span className="w-8 h-8 rounded-full bg-[#E6E0F8] border-[1.5px] border-[#1E1414] text-xs font-bold text-[#1E1414] inline-flex items-center justify-center shrink-0">
+                        {entry.public_name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#1E1414] truncate">
+                        {entry.public_name} {isMe ? '(You)' : ''}
+                      </p>
+                      <p className="text-[10px] font-medium text-[#6B5E58] truncate tabular-nums">
+                        {entry.approved_pages_count} approved pages
+                        {entry.badge_title ? ` · ${entry.badge_title}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#FFFDF9] border border-[#1E1414] px-2 py-0.5 text-[11px] font-bold text-[#128807] tabular-nums">
+                    <Award className="w-3 h-3 text-[#FF9939]" />
+                    {entry.score_points}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {/* Compact Campus Upload Card */}
-      <section className="rounded-3xl border border-[#E8E0D5] bg-white overflow-hidden flex flex-col sm:flex-row items-stretch">
-        <div className="sm:w-44 h-28 sm:h-auto shrink-0 relative bg-[#FAF8F5]">
+      <section className="bento-card bg-[#FFFDF9] overflow-hidden flex flex-col sm:flex-row items-stretch">
+        <div className="sm:w-44 h-28 sm:h-auto shrink-0 relative bg-[#FAF8F5] border-b-[1.5px] sm:border-b-0 sm:border-r-[1.5px] border-[#1E1414]">
           <img
             src={userDashboardUpload}
             alt="Kendriya Vidyalaya New Cantt campus grounds and assembly stage"
@@ -317,18 +423,18 @@ export function DashboardView({
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#B45309]">
               Help Absent Classmates
             </p>
-            <h2 className="mt-0.5 text-base font-bold text-[#603132]">
+            <h2 className="mt-0.5 font-display text-base font-bold text-[#1E1414]">
               Snap &amp; Share Today&apos;s Notebook Pages
             </h2>
-            <p className="mt-1 text-xs text-[#6B5E58] leading-relaxed">
-              Multi-page camera &amp; gallery upload with automatic page numbering.
+            <p className="mt-1 text-xs font-medium text-[#6B5E58] leading-relaxed">
+              Multi-page camera &amp; gallery upload with continuous page numbering.
             </p>
           </div>
           <div>
             <button
               type="button"
               onClick={() => onNavigate('upload')}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#128807] rounded-xl shadow-xs active:scale-95"
+              className="bento-btn min-h-[40px] inline-flex items-center gap-2 px-4 py-2 text-xs text-white bg-[#128807]"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Upload Notebook Pages</span>
@@ -337,110 +443,122 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Feed: Latest Submissions & Published PDFs */}
+      {/* Feed: My Recent Uploads (Students see strictly their OWN uploads) & Published PDFs */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section aria-labelledby="latest-submissions-heading" className="lg:col-span-7 space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
-            <h2 id="latest-submissions-heading" className="text-base font-bold text-[#603132]">
-              Recently Shared
+            <h2 id="latest-submissions-heading" className="font-display text-base font-bold text-[#1E1414]">
+              {isOwner ? 'Latest Submissions' : 'My Recent Uploads'}
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('submissions')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#603132]"
+              className="bento-pill px-2.5 py-0.5 bg-[#FFFDF9] inline-flex items-center gap-1 text-[11px] font-bold text-[#1E1414]"
             >
               <span>View all</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3 h-3" />
             </button>
           </div>
 
-          {!loading && summary && summary.latestSubmissions.length === 0 ? (
-            <EmptyState
-              icon={<Upload className="w-5 h-5" />}
-              illustrationSrc={emptyArchiveBooks}
-              illustrationAlt="Six neat Class 5E subject notebooks ready for daily pages"
-              title="No notebook submissions yet"
-              description="Once Class 5E classmates photograph and upload daily schoolwork, recent submissions will appear here."
-              action={
-                <button
-                  type="button"
-                  onClick={() => onNavigate('upload')}
-                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#603132] rounded-xl"
-                >
-                  Upload First Work
-                </button>
-              }
-            />
-          ) : (
-            <div className="rounded-2xl border border-[#E8E0D5] bg-white divide-y divide-[#F2ECE3] overflow-hidden">
-              {(summary?.latestSubmissions ?? []).map((sub) => (
-                <button
-                  key={sub.id}
-                  type="button"
-                  onClick={() => onOpenTaskInNotebook(sub.task_id)}
-                  className="w-full p-3.5 flex items-center justify-between gap-3 text-left active:bg-[#FAF8F5] transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {sub.pages[0]?.signed_url ? (
-                      <img
-                        src={resolveApiUrl(sub.pages[0].signed_url)}
-                        alt={`${sub.task_title ?? 'Notebook'} page 1`}
-                        referrerPolicy="no-referrer"
-                        className="h-12 w-10 rounded-xl object-cover border border-[#E8E0D5] shrink-0 bg-[#FAF8F5]"
-                      />
-                    ) : (
-                      <div className="h-12 w-10 rounded-xl border border-[#E8E0D5] bg-[#FAF8F5] flex items-center justify-center shrink-0">
-                        <FileText className="w-4 h-4 text-[#8C7B73]" />
+          {(() => {
+            const visibleRecent = (summary?.latestSubmissions ?? []).filter(
+              (s) => isOwner || s.contributor_id === user.id
+            );
+            if (!loading && summary && visibleRecent.length === 0) {
+              return (
+                <EmptyState
+                  icon={<Upload className="w-5 h-5" />}
+                  illustrationSrc={emptyArchiveBooks}
+                  illustrationAlt="Six neat Class 5E subject notebooks ready for daily pages"
+                  title={isOwner ? 'No notebook submissions yet' : 'No uploads from you yet'}
+                  description={
+                    isOwner
+                      ? 'Once Class 5E classmates photograph and upload daily schoolwork, recent submissions will appear here.'
+                      : 'Pages you upload from your notebook will appear here for your own reference.'
+                  }
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('upload')}
+                      className="bento-btn min-h-[40px] px-4 py-2 text-xs text-white bg-[var(--sangrah-primary,#603132)]"
+                    >
+                      Upload My Work
+                    </button>
+                  }
+                />
+              );
+            }
+            return (
+              <div className="bento-card bg-[#FFFDF9] divide-y divide-[#1E1414]/12 overflow-hidden">
+                {visibleRecent.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => onOpenTaskInNotebook(sub.task_id)}
+                    className="w-full p-3.5 flex items-center justify-between gap-3 text-left active:bg-[#FAF8F5] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {sub.pages[0]?.signed_url ? (
+                        <img
+                          src={resolveApiUrl(sub.pages[0].signed_url)}
+                          alt={`${sub.task_title ?? 'Notebook'} page 1`}
+                          referrerPolicy="no-referrer"
+                          className="h-12 w-10 rounded-xl object-cover border-[1.5px] border-[#1E1414] shrink-0 bg-[#FAF8F5]"
+                        />
+                      ) : (
+                        <div className="h-12 w-10 rounded-xl border-[1.5px] border-[#1E1414] bg-[#FBF6EA] flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4 text-[#603132]" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#1E1414] truncate">
+                          {sub.task_title || 'Untitled chapter'}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#6B5E58] truncate">
+                          <span className="font-bold text-[#603132]">{sub.subject_short_name}</span>
+                          {' · '}
+                          {isOwner ? sub.contributor_name : 'Uploaded by you'} · {sub.pages.length}p
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-[#8C7B73] tabular-nums">
+                          {formatAcademicDate(sub.academic_date)} · {formatIstTimestamp(sub.submitted_at)}
+                        </p>
                       </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#2C1B1B] truncate">
-                        {sub.task_title || 'Untitled task'}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#6B5E58] truncate">
-                        <span className="font-semibold text-[#603132]">{sub.subject_short_name}</span>
-                        {' · '}
-                        {sub.contributor_name} · {sub.pages.length}p
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-[#8C7B73] tabular-nums">
-                        {formatAcademicDate(sub.academic_date)} · {formatIstTimestamp(sub.submitted_at)}
-                      </p>
                     </div>
-                  </div>
-                  <FolderOpen className="w-4 h-4 text-[#603132] shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
+                    <FolderOpen className="w-4 h-4 text-[#603132] shrink-0" />
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
         </section>
 
         <div className="lg:col-span-5 space-y-5">
           <section aria-labelledby="recent-pdfs-heading" className="space-y-2.5">
             <div className="flex items-center justify-between px-0.5">
-              <h2 id="recent-pdfs-heading" className="text-base font-bold text-[#603132]">
+              <h2 id="recent-pdfs-heading" className="font-display text-base font-bold text-[#1E1414]">
                 Ready Notebook PDFs
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('notebook')}
-                className="text-xs font-semibold text-[#603132]"
+                className="bento-pill px-2.5 py-0.5 bg-[#FFFDF9] text-[11px] font-bold text-[#1E1414]"
               >
                 All PDFs
               </button>
             </div>
 
             {!loading && summary && summary.recentPdfs.length === 0 ? (
-              <div className="rounded-2xl border border-[#E8E0D5] bg-white p-4 text-xs text-[#6B5E58]">
+              <div className="bento-card p-4 text-xs font-medium text-[#6B5E58]">
                 No compiled PDFs published yet. Open Digital Notebook to generate or download A4 study PDFs.
               </div>
             ) : (
-              <div className="rounded-2xl border border-[#E8E0D5] bg-white divide-y divide-[#F2ECE3] overflow-hidden">
+              <div className="bento-card bg-[#FFFDF9] divide-y divide-[#1E1414]/12 overflow-hidden">
                 {(summary?.recentPdfs ?? []).map((pdf) => {
                   const pdfHref = pdf.signed_url ? resolveApiUrl(pdf.signed_url) : '';
                   return (
                     <div key={pdf.id} className="p-3.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#2C1B1B] truncate">{pdf.title}</p>
+                        <p className="text-xs font-bold text-[#1E1414] truncate">{pdf.title}</p>
                         <p className="mt-0.5 text-[11px] text-[#6B5E58] tabular-nums">
                           v{pdf.version_number} · {pdf.page_count} pages · {formatBytes(pdf.file_size_bytes)}
                         </p>
@@ -449,7 +567,7 @@ export function DashboardView({
                         <a
                           href={`${pdfHref}${pdfHref.includes('?') ? '&' : '?'}download=1`}
                           download
-                          className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#128807] bg-[#F0FDF4] border border-[#128807]/25 rounded-xl shrink-0"
+                          className="bento-btn min-h-[34px] inline-flex items-center gap-1 px-3 py-1 text-xs text-[#1E1414] bg-[#D9F2D0] shrink-0"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>PDF</span>
@@ -463,15 +581,15 @@ export function DashboardView({
           </section>
 
           <section aria-labelledby="previous-dates-heading" className="space-y-2.5">
-            <h2 id="previous-dates-heading" className="text-base font-bold text-[#603132] px-0.5">
+            <h2 id="previous-dates-heading" className="font-display text-base font-bold text-[#1E1414] px-0.5">
               Past School Days
             </h2>
             {!loading && summary && summary.recentDates.length === 0 ? (
-              <div className="rounded-2xl border border-[#E8E0D5] bg-white p-4 text-xs text-[#6B5E58]">
+              <div className="bento-card p-4 text-xs font-medium text-[#6B5E58]">
                 Dates with recorded Class 5E work will appear here.
               </div>
             ) : (
-              <div className="rounded-2xl border border-[#E8E0D5] bg-white divide-y divide-[#F2ECE3] overflow-hidden">
+              <div className="bento-card bg-[#FFFDF9] divide-y divide-[#1E1414]/12 overflow-hidden">
                 {(summary?.recentDates ?? []).map((d) => (
                   <button
                     key={d.academic_date}
@@ -482,11 +600,11 @@ export function DashboardView({
                     }}
                     className="w-full px-4 py-3 flex items-center justify-between text-left active:bg-[#FAF8F5]"
                   >
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#2C1B1B]">
+                    <span className="inline-flex items-center gap-2 text-xs font-bold text-[#1E1414]">
                       <CalendarDays className="w-4 h-4 text-[#B45309]" />
                       <span>{formatAcademicDate(d.academic_date, { includeWeekday: true })}</span>
                     </span>
-                    <span className="text-[11px] text-[#6B5E58] tabular-nums">
+                    <span className="text-[11px] font-medium text-[#6B5E58] tabular-nums">
                       {d.task_count} {d.task_count === 1 ? 'lesson' : 'lessons'} · {d.submission_count} {d.submission_count === 1 ? 'upload' : 'uploads'}
                     </span>
                   </button>

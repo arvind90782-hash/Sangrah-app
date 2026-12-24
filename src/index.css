@@ -18,6 +18,75 @@
   --color-kvs-canvas: #FAF8F5;
 }
 
+:root {
+  --sangrah-primary: #603132;
+  --sangrah-primary-dark: #4C2526;
+  --sangrah-accent: #D7B56D;
+  --sangrah-canvas: #FAF8F5;
+  --sangrah-surface: #FFFDF9;
+  --sangrah-soft-pill: #FBF2DD;
+  --sangrah-pastel-1: #FBF6EA;
+  --sangrah-pastel-2: #E6E0F8;
+  --sangrah-pastel-3: #D9F2D0;
+  --sangrah-ink: #1E1414;
+}
+
+:root[data-theme="lavender"] {
+  --sangrah-primary: #523A78;
+  --sangrah-primary-dark: #3D295D;
+  --sangrah-canvas: #F7F4FC;
+  --sangrah-soft-pill: #E6E0F8;
+}
+
+:root[data-theme="mint"] {
+  --sangrah-primary: #1B5E3A;
+  --sangrah-primary-dark: #13442A;
+  --sangrah-canvas: #F3FAF5;
+  --sangrah-soft-pill: #D9F2D0;
+}
+
+:root[data-theme="saffron"] {
+  --sangrah-primary: #7B341E;
+  --sangrah-primary-dark: #5C2514;
+  --sangrah-canvas: #FFF9F2;
+  --sangrah-soft-pill: #FFE6C9;
+}
+
+/* Soft Neobrutalism Bento Design System */
+.bento-card {
+  background-color: var(--sangrah-surface, #FFFDF9);
+  border: 1.5px solid var(--sangrah-ink, #1E1414);
+  border-radius: 20px;
+  box-shadow: 3px 3px 0px var(--sangrah-ink, #1E1414);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bento-card-soft {
+  background-color: var(--sangrah-surface, #FFFDF9);
+  border: 1.5px solid var(--sangrah-ink, #1E1414);
+  border-radius: 18px;
+  box-shadow: 2.5px 2.5px 0px var(--sangrah-ink, #1E1414);
+}
+
+.bento-btn {
+  border: 1.5px solid var(--sangrah-ink, #1E1414);
+  border-radius: 999px;
+  box-shadow: 2.5px 2.5px 0px var(--sangrah-ink, #1E1414);
+  font-weight: 700;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+
+.bento-btn:not(:disabled):active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0px var(--sangrah-ink, #1E1414) !important;
+}
+
+.bento-pill {
+  border: 1.5px solid var(--sangrah-ink, #1E1414);
+  border-radius: 999px;
+  box-shadow: 1.5px 1.5px 0px var(--sangrah-ink, #1E1414);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);

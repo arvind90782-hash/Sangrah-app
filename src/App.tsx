@@ -23,6 +23,7 @@ import { DashboardView } from './components/DashboardView';
 import { SplashReveal } from './components/SplashReveal';
 import { SuccessCelebrationModal } from './components/SuccessCelebrationModal';
 import { SangrahLoader, ToastContainer, type ToastMessage } from './components/ui/CommonUI';
+import { MobileBottomNav } from './components/ui/MobileBottomNav';
 import { SchoolEmblem } from './components/ui/SchoolEmblem';
 
 const AdminPanelView = lazy(() => import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView })));
@@ -185,6 +186,15 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [celebration, setCelebration] = useState<{ title: string; subtitle?: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('sangrah_ui_theme') || 'classic';
+      document.documentElement.dataset.theme = savedTheme;
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     const onCelebrate = (ev: Event) => {
@@ -435,10 +445,10 @@ export default function App() {
   const activeNavLabel = navItems.find((n) => n.id === activeTab)?.label || 'Home';
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[var(--sangrah-canvas,#FAF8F5)] flex flex-col lg:flex-row">
       {showSplash ? <SplashReveal onComplete={() => setShowSplash(false)} /> : null}
-      {/* Desktop Left Sidebar — Official KVS Deep Maroon (#603132) & Gold (#D7B56D) */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[#603132] text-white">
+      {/* Desktop Left Sidebar — Official KVS Deep Maroon & Gold */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[var(--sangrah-primary,#603132)] text-white border-r-[1.5px] border-[#1E1414]">
         <div className="kvs-tricolour-rule shrink-0" />
         <div className="px-5 py-4 border-b border-white/12 flex items-center gap-3">
           <SchoolEmblem size="sm" />
@@ -503,10 +513,10 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Native Mobile App Header (#603132 KVS Maroon with Safe Area) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#603132] text-white shadow-sm safe-top">
+      {/* Native Mobile App Header (KVS Maroon / Theme Accent with Safe Area) */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[var(--sangrah-primary,#603132)] text-white border-b-[1.5px] border-[#1E1414] safe-top">
         <div className="kvs-tricolour-rule" />
-        <div className="h-[56px] px-4 flex items-center justify-between gap-3">
+        <div className="h-[56px] px-4 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => navigateToTab('dashboard')}
@@ -529,18 +539,34 @@ export default function App() {
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setMobileDrawerOpen(true)}
-            aria-label="Open app menu"
-            className="h-9 px-2.5 rounded-full bg-white/12 border border-white/15 inline-flex items-center gap-2 text-xs font-semibold text-white active:scale-95"
-          >
-            <span className="w-6 h-6 rounded-full bg-[#D7B56D] text-[#3D1C1D] font-bold text-[11px] inline-flex items-center justify-center shrink-0">
-              {(user.display_name || 'S').slice(0, 1).toUpperCase()}
-            </span>
-            <span className="max-w-[76px] truncate hidden xs:inline">{user.display_name.split(' ')[0]}</span>
-            <LayoutGrid className="w-3.5 h-3.5 text-[#D7B56D]" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isOwner ? (
+              <button
+                type="button"
+                onClick={() => navigateToTab('admin')}
+                className={`h-8 px-2.5 rounded-full border-[1.5px] border-[#1E1414] text-[11px] font-bold inline-flex items-center gap-1 shadow-[1.5px_1.5px_0px_#1E1414] ${
+                  activeTab === 'admin'
+                    ? 'bg-[#FF9939] text-[#1E1414]'
+                    : 'bg-[#D7B56D] text-[#1E1414]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              aria-label="Open app menu"
+              className="h-9 px-2.5 rounded-full bg-white/15 border border-white/25 inline-flex items-center gap-2 text-xs font-semibold text-white active:scale-95"
+            >
+              <span className="w-6 h-6 rounded-full bg-[#D7B56D] text-[#1E1414] border border-[#1E1414] font-bold text-[11px] inline-flex items-center justify-center shrink-0">
+                {(user.display_name || 'S').slice(0, 1).toUpperCase()}
+              </span>
+              <span className="max-w-[72px] truncate hidden xs:inline">{user.display_name.split(' ')[0]}</span>
+              <LayoutGrid className="w-3.5 h-3.5 text-[#D7B56D]" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -777,74 +803,14 @@ export default function App() {
         </main>
       </div>
 
-      {/* Soft Rounded Floating Mobile Bottom Navigation Bar */}
-      <nav
-        aria-label="Mobile quick navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-2 safe-bottom pointer-events-none"
-      >
-        <div className="pointer-events-auto h-[58px] rounded-3xl bg-white/95 backdrop-blur-md border border-[#E8E0D5] shadow-[0_8px_28px_rgba(96,49,50,0.12)] grid grid-cols-5 items-center px-1.5">
-          {(
-            [
-              ['dashboard', 'Home', <LayoutDashboard key="d" className="w-5 h-5" />],
-              ['daily', 'Daily', <CalendarDays key="dy" className="w-5 h-5" />],
-              ['upload', 'Upload', <Upload key="u" className="w-5 h-5" />],
-              ['notebook', 'Notebook', <BookOpen key="n" className="w-5 h-5" />],
-              [
-                isOwner ? 'admin' : 'submissions',
-                isOwner ? 'Admin' : 'Uploads',
-                isOwner ? (
-                  <ShieldCheck key="a" className="w-5 h-5" />
-                ) : (
-                  <FileStack key="s" className="w-5 h-5" />
-                ),
-              ],
-            ] as Array<[NavTab, string, React.ReactNode]>
-          ).map(([id, label, icon]) => {
-            const active = activeTab === id;
-            if (id === 'upload') {
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => {
-                    setUploadContext({ date: selectedDate });
-                    navigateToTab('upload');
-                  }}
-                  className="flex flex-col items-center justify-center rounded-2xl -mt-3"
-                >
-                  <span
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md border-2 border-white transition-transform active:scale-90 ${
-                      active
-                        ? 'bg-[#4C2526] text-[#D7B56D]'
-                        : 'bg-[#603132] text-white'
-                    }`}
-                  >
-                    {icon}
-                  </span>
-                  <span className="text-[10px] font-semibold text-[#603132] mt-0.5">{label}</span>
-                </button>
-              );
-            }
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => navigateToTab(id)}
-                className={`mx-0.5 py-1.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[10px] transition-colors ${
-                  active
-                    ? 'bg-[#FBF6EA] text-[#603132] font-bold'
-                    : 'text-[#6B5E58] font-medium'
-                }`}
-              >
-                {icon}
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Dribbble 22046507 Animated Mobile Bottom Navigation Bar */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelect={(tab) => {
+          if (tab === 'upload') setUploadContext({ date: selectedDate });
+          navigateToTab(tab);
+        }}
+      />
 
       <SuccessCelebrationModal
         open={Boolean(celebration)}

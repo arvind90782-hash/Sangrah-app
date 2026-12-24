@@ -14,11 +14,11 @@ const config: CapacitorConfig = {
     },
   },
   server: {
-    androidScheme: 'http',
-    cleartext: true,
+    androidScheme: 'https',
+    cleartext: false,
   },
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
   },
 };
 
