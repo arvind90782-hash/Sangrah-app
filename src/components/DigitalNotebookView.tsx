@@ -267,13 +267,33 @@ export function DigitalNotebookView({
 
   async function loadReaderNotebook(subjectId: string, jumpToTaskId?: string) {
     if (!subjectId) return;
-    setLoadingReader(true);
+    const cacheKey = `sangrah_reader_v3_${subjectId}`;
+    let hasCached = false;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const cached = JSON.parse(raw) as PdfCompilationPayload;
+        if (cached?.entries) {
+          setReaderPayload(cached);
+          setLoadingReader(false);
+          hasCached = true;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (!hasCached) setLoadingReader(true);
     try {
       const payload = await api.getPdfCompilationPayload({
         pdfType: 'subject_notebook',
         subjectId,
       });
       setReaderPayload(payload);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(payload));
+      } catch {
+        // ignore storage quota
+      }
       if (jumpToTaskId) {
         let idx = 0;
         let found = false;
@@ -286,11 +306,13 @@ export function DigitalNotebookView({
           idx += entry.pages.length;
         }
         if (!found) setCurrentPageIndex(0);
-      } else {
+      } else if (!hasCached) {
         setCurrentPageIndex(0);
       }
     } catch (err) {
-      onToast('error', err instanceof Error ? err.message : 'Failed to load notebook');
+      if (!hasCached) {
+        onToast('error', err instanceof Error ? err.message : 'Failed to load notebook');
+      }
     } finally {
       setLoadingReader(false);
     }

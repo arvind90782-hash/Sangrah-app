@@ -351,8 +351,8 @@ export function UploadWorkView({
         errors.push('Maximum 60 notebook pages allowed per submission.');
       }
 
-      for (let i = 0; i < filesToProcess.length; i += 3) {
-        const batch = filesToProcess.slice(i, i + 3);
+      for (let i = 0; i < filesToProcess.length; i += 4) {
+        const batch = filesToProcess.slice(i, i + 4);
         const results = await Promise.all(
           batch.map(async (file) => {
             try {
@@ -542,7 +542,7 @@ export function UploadWorkView({
         return;
       }
 
-      const BATCH_SIZE = 6;
+      const BATCH_SIZE = 10;
       const firstBatch = images.slice(0, BATCH_SIZE);
       const hasMoreBatches = images.length > BATCH_SIZE;
 

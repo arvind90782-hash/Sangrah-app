@@ -661,7 +661,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 pb-24 lg:pb-10">
           <div key={activeTab} className="section-enter" data-section={activeTab} data-direction={sectionDirection}>
           {activeTab === 'dashboard' ? (
             <DashboardView
@@ -782,7 +782,7 @@ export default function App() {
         aria-label="Mobile quick navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-2 safe-bottom pointer-events-none"
       >
-        <div className="pointer-events-auto h-[64px] rounded-3xl bg-white/95 backdrop-blur-md border border-[#E8E0D5] shadow-[0_8px_28px_rgba(96,49,50,0.12)] grid grid-cols-5 items-center px-1.5">
+        <div className="pointer-events-auto h-[58px] rounded-3xl bg-white/95 backdrop-blur-md border border-[#E8E0D5] shadow-[0_8px_28px_rgba(96,49,50,0.12)] grid grid-cols-5 items-center px-1.5">
           {(
             [
               ['dashboard', 'Home', <LayoutDashboard key="d" className="w-5 h-5" />],

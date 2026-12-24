@@ -55,6 +55,30 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void applyRecentsIdentity() {
+        try {
+            android.graphics.Bitmap icon = BitmapFactory.decodeResource(getResources(), R.drawable.kvs_recents_logo);
+            if (icon != null) {
+                setTaskDescription(new ActivityManager.TaskDescription("संग्रह · Sangrah", icon, Color.parseColor("#603132")));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        applyRecentsIdentity();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyRecentsIdentity();
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         takePictureLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
@@ -84,15 +108,7 @@ public class MainActivity extends BridgeActivity {
         });
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            setTaskDescription(new ActivityManager.TaskDescription("Sangrah", R.mipmap.ic_launcher, Color.parseColor("#603132")));
-        } else {
-            setTaskDescription(new ActivityManager.TaskDescription(
-                    "Sangrah",
-                    BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher),
-                    Color.parseColor("#603132")
-            ));
-        }
+        applyRecentsIdentity();
 
         requestRuntimePermissionsIfNeeded();
 

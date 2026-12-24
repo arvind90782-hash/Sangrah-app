@@ -91,46 +91,46 @@ export function DashboardView({
   const firstName = (user.display_name || 'Student').trim().split(/\s+/)[0];
 
   return (
-    <div className="space-y-5">
-      {/* Native App Hero Card — Deep Maroon KVS Identity */}
-      <section className="relative rounded-3xl overflow-hidden bg-[#603132] text-white shadow-sm border border-[#4C2526]">
+    <div className="space-y-4">
+      {/* Compact Native App Hero Card — Deep Maroon KVS Identity */}
+      <section className="relative rounded-2xl overflow-hidden bg-[#603132] text-white shadow-sm border border-[#4C2526]">
         <img
           src={userSchoolHero}
           alt="Kendriya Vidyalaya New Cantt Prayagraj school entrance facade"
           className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity pointer-events-none"
         />
-        <div className="relative p-5 sm:p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <SchoolEmblem size="md" />
+        <div className="relative p-4 sm:p-5 space-y-3">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <SchoolEmblem size="sm" />
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#D7B56D]">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#D7B56D]">
                   Class 5E · KV New Cantt
                 </p>
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
+                <h1 className="font-display text-lg sm:text-xl font-bold text-white truncate">
                   Namaste, {firstName}
                 </h1>
-                <p className="font-devanagari text-xs text-[#F5EAE6]/85">
+                <p className="font-devanagari text-[11px] text-[#F5EAE6]/85">
                   क्लास का काम, संग्रह के नाम!
                 </p>
               </div>
             </div>
-            <span className="shrink-0 rounded-full bg-white/12 border border-[#D7B56D]/40 px-2.5 py-1 text-[10px] font-semibold text-[#D7B56D]">
+            <span className="shrink-0 rounded-full bg-white/12 border border-[#D7B56D]/40 px-2.5 py-0.5 text-[10px] font-semibold text-[#D7B56D]">
               {user.role === 'owner' ? 'Owner' : `Roll ${user.roll_number}`}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <div className="bg-white/95 text-[#2A1718] rounded-2xl p-1 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="bg-white/95 text-[#2A1718] rounded-xl p-0.5 shadow-xs">
               <DateNavigator date={selectedDate} onChange={onChangeDate} label="Dashboard academic date" />
             </div>
             <button
               type="button"
               onClick={() => onNavigate('upload')}
-              className="min-h-[42px] inline-flex items-center gap-2 rounded-2xl bg-[#D7B56D] px-4 py-2 text-xs font-bold text-[#3D1C1D] shadow-xs active:scale-95"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#D7B56D] px-3.5 py-1.5 text-xs font-bold text-[#3D1C1D] shadow-xs active:scale-95"
             >
-              <Upload className="w-4 h-4" />
-              <span>Upload Pages</span>
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload</span>
             </button>
           </div>
         </div>
@@ -143,12 +143,12 @@ export function DashboardView({
       ) : null}
 
       {/* Compact 2x2 / 4-col Native App Stat Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {loading || !summary ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-2xl border border-[#E8E0D5] bg-white p-4 animate-pulse">
-              <div className="h-3 w-20 bg-[#EFE8DD] rounded" />
-              <div className="mt-3 h-6 w-10 bg-[#EFE8DD] rounded" />
+            <div key={i} className="rounded-2xl border border-[#E8E0D5] bg-white p-3.5 animate-pulse">
+              <div className="h-3 w-16 bg-[#EFE8DD] rounded" />
+              <div className="mt-2.5 h-5 w-8 bg-[#EFE8DD] rounded" />
             </div>
           ))
         ) : (
@@ -156,52 +156,52 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('daily')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
+              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Today&apos;s Lessons</span>
-                <span className="w-7 h-7 rounded-xl bg-[#FBF6EA] text-[#603132] inline-flex items-center justify-center">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Today&apos;s Lessons</span>
+                <span className="w-6 h-6 rounded-lg bg-[#FBF6EA] text-[#603132] inline-flex items-center justify-center shrink-0">
                   <CalendarDays className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
                 {summary.todayTaskCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58] truncate">{formatAcademicDate(selectedDate)}</p>
+              <p className="mt-0.5 text-[10px] text-[#6B5E58] truncate">{formatAcademicDate(selectedDate)}</p>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('notebook')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
+              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Waiting for Check</span>
-                <span className="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 inline-flex items-center justify-center">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Waiting Check</span>
+                <span className="w-6 h-6 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
                   <Clock className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
                 {summary.pendingReviewCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Being reviewed</p>
+              <p className="mt-0.5 text-[10px] text-[#6B5E58]">Being reviewed</p>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('notebook')}
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
+              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">Pages Needed</span>
-                <span className="w-7 h-7 rounded-xl bg-orange-50 text-orange-700 inline-flex items-center justify-center">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">Pages Needed</span>
+                <span className="w-6 h-6 rounded-lg bg-orange-50 text-orange-700 inline-flex items-center justify-center shrink-0">
                   <Sparkles className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#603132] tabular-nums">
+              <p className="mt-1.5 font-display text-xl font-bold text-[#603132] tabular-nums">
                 {summary.missingNotebookPagesCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58]">Not uploaded yet</p>
+              <p className="mt-0.5 text-[10px] text-[#6B5E58]">Not uploaded yet</p>
             </button>
 
             <button
@@ -211,22 +211,22 @@ export function DashboardView({
                   ? onNavigate('admin')
                   : onNavigate('notebook')
               }
-              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-4 active:scale-[0.98] transition-transform"
+              className="text-left rounded-2xl border border-[#E8E0D5] bg-white p-3.5 active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#6B5E58]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-[#6B5E58] truncate">
                   {user.role === 'owner' ? 'Pending Requests' : 'Ready PDFs'}
                 </span>
-                <span className="w-7 h-7 rounded-xl bg-emerald-50 text-[#128807] inline-flex items-center justify-center">
+                <span className="w-6 h-6 rounded-lg bg-emerald-50 text-[#128807] inline-flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#128807] tabular-nums">
+              <p className="mt-1.5 font-display text-xl font-bold text-[#128807] tabular-nums">
                 {user.role === 'owner'
                   ? summary.pendingStudentsCount + summary.openReportsCount
                   : summary.recentPdfs.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B5E58] truncate">
+              <p className="mt-0.5 text-[10px] text-[#6B5E58] truncate">
                 {user.role === 'owner'
                   ? `${summary.pendingStudentsCount} join · ${summary.openReportsCount} reports`
                   : 'Download & revise'}
@@ -255,11 +255,11 @@ export function DashboardView({
           </button>
         </div>
 
-        <div className="flex lg:grid lg:grid-cols-3 gap-3 overflow-x-auto lg:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 -mx-4 px-4 lg:mx-0 lg:px-0">
+        <div className="flex lg:grid lg:grid-cols-3 gap-2.5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 -mx-3 px-3 lg:mx-0 lg:px-0">
           {(summary?.subjects ?? []).map((subj) => (
             <div
               key={subj.id}
-              className="snap-start shrink-0 w-[235px] lg:w-auto rounded-2xl border border-[#E8E0D5] bg-white p-4 flex flex-col justify-between gap-3 shadow-2xs"
+              className="snap-start shrink-0 w-[205px] lg:w-auto rounded-2xl border border-[#E8E0D5] bg-white p-3.5 flex flex-col justify-between gap-2.5 shadow-2xs"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
