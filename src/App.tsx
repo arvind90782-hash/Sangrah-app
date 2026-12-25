@@ -23,7 +23,7 @@ import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
 import { SplashReveal } from './components/SplashReveal';
 import { SuccessCelebrationModal } from './components/SuccessCelebrationModal';
-import { SangrahLoader, ToastContainer, UserAvatar, type ToastMessage } from './components/ui/CommonUI';
+import { SangrahFullScreenLoader, SangrahLoader, ToastContainer, UserAvatar, type ToastMessage } from './components/ui/CommonUI';
 import { MobileBottomNav } from './components/ui/MobileBottomNav';
 import { SchoolEmblem } from './components/ui/SchoolEmblem';
 import { UpdateBanner } from './components/ui/UpdateBanner';
@@ -421,15 +421,10 @@ export default function App() {
 
   if (loadingSession) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-6">
-        <div className="text-center space-y-3">
-          <div className="mx-auto flex justify-center">
-            <SchoolEmblem size="md" />
-          </div>
-          <p className="font-devanagari text-lg font-bold text-[#603132]">संग्रह</p>
-          <p className="text-xs font-medium text-[#6B5E58]">लोड हो रहा है · Opening Class 5E Digital Notebook…</p>
-        </div>
-      </div>
+      <SangrahFullScreenLoader
+        logo={<SchoolEmblem size="md" />}
+        subtitle="लोड हो रहा है · Opening Class 5E Digital Notebook…"
+      />
     );
   }
 
