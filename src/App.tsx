@@ -463,7 +463,6 @@ export default function App() {
 
   const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
     { id: 'dashboard', label: 'Home', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'daily', label: 'Daily Lessons', icon: <CalendarDays className="w-4 h-4" /> },
     { id: 'upload', label: 'Upload Pages', icon: <Upload className="w-4 h-4" /> },
     { id: 'notebook', label: 'Notebook', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'submissions', label: 'Class Uploads', icon: <FileStack className="w-4 h-4" /> },
@@ -731,6 +730,14 @@ export default function App() {
             ) : null}
           </div>
         </header>
+
+        {/* Subtle Testing / Beta Notice Banner (Portal & App only) */}
+        <div className="bg-[#FFF4E0] border-b border-[#1E1414]/20 px-4 py-1.5 text-center text-[11px] font-bold text-[#6E3D07] flex items-center justify-center gap-2">
+          <span className="inline-flex items-center rounded-full bg-[#B45309] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white">
+            Beta · Testing
+          </span>
+          <span>Sangrah is currently in testing — please report any issues in Feedback.</span>
+        </div>
 
         <UpdateBanner config={appConfig} isNativeApp={true} />
 
