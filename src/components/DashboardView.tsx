@@ -144,7 +144,7 @@ export function DashboardView({
       {/* Compact Native App Hero Card — Soft Neobrutalism Bento */}
       <section className="relative rounded-[22px] overflow-hidden bg-[var(--sangrah-primary,#603132)] text-white border-[1.5px] border-[#1E1414] shadow-[3px_3px_0px_#1E1414]">
         <img
-          src={cfg.hero_banner_url || userSchoolHero}
+          src={cfg.hero_banner_url ? resolveApiUrl(cfg.hero_banner_url) : userSchoolHero}
           alt="Kendriya Vidyalaya New Cantt Prayagraj school entrance facade"
           className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity pointer-events-none"
         />
@@ -171,7 +171,7 @@ export function DashboardView({
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {cfg.logo_url ? (
-                <img src={cfg.logo_url} alt={cfg.brand_name} className="w-7 h-7 rounded-full object-cover border border-[#D7B56D]" />
+                <img src={resolveApiUrl(cfg.logo_url)} alt={cfg.brand_name} className="w-7 h-7 rounded-full object-cover border border-[#D7B56D]" />
               ) : (
                 <SchoolEmblem size="sm" />
               )}
@@ -208,7 +208,7 @@ export function DashboardView({
         >
           {sec.image_url ? (
             <img
-              src={sec.image_url}
+              src={resolveApiUrl(sec.image_url)}
               alt={sec.title}
               className="w-full sm:w-28 h-28 rounded-2xl object-cover border-[1.5px] border-[#1E1414] shrink-0"
             />
@@ -273,7 +273,10 @@ export function DashboardView({
                   subj.missingPagesCount > 0 ? ` · ${subj.missingPagesCount} missing` : ''
                 }`,
                 badge: `${subj.finalisedTaskCount} ready`,
-                imageSrc: cfg.subject_covers[subj.code] || getSubjectCoverImage(subj.code),
+                imageSrc: cfg.subject_covers[subj.code]
+                  ? resolveApiUrl(cfg.subject_covers[subj.code])
+                  : getSubjectCoverImage(subj.code),
+                fallbackImageSrc: getSubjectCoverImage(subj.code),
                 onSelect: () => onOpenSubjectNotebook(subj.id),
                 onSecondaryAction: () => onOpenSubjectDaily(subj.id),
                 secondaryLabel: 'Daily',

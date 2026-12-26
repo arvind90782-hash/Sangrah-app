@@ -306,7 +306,7 @@ export function LiveControlPanel({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src={draft.logo_url || kvsEmblem}
+                  src={draft.logo_url ? resolveApiUrl(draft.logo_url) : kvsEmblem}
                   alt="Current app logo"
                   className="w-12 h-12 rounded-xl object-cover border-[1.5px] border-[#1E1414] bg-white shrink-0"
                 />
@@ -356,7 +356,7 @@ export function LiveControlPanel({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src={draft.hero_banner_url || userSchoolHero}
+                  src={draft.hero_banner_url ? resolveApiUrl(draft.hero_banner_url) : userSchoolHero}
                   alt="Current hero banner"
                   className="w-16 h-12 rounded-xl object-cover border-[1.5px] border-[#1E1414] bg-white shrink-0"
                 />
@@ -496,7 +496,7 @@ export function LiveControlPanel({
           {subjects.map((s) => {
             const key = `subject:${s.code}`;
             const customUrl = draft.subject_covers[s.code];
-            const previewSrc = customUrl || getDefaultSubjectCover(s.code);
+            const previewSrc = customUrl ? resolveApiUrl(customUrl) : getDefaultSubjectCover(s.code);
             return (
               <div key={s.id} className="rounded-xl border-[1.5px] border-[#1E1414] bg-[#FAF8F5] p-3 space-y-2.5">
                 <div className="flex items-center gap-2.5">
@@ -621,7 +621,7 @@ export function LiveControlPanel({
                 {sec.image_url ? (
                   <div className="flex items-center gap-2">
                     <img
-                      src={sec.image_url}
+                      src={resolveApiUrl(sec.image_url)}
                       alt={sec.title}
                       className="w-16 h-12 rounded-lg object-cover border border-[#1E1414]"
                     />

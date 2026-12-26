@@ -7,6 +7,7 @@ export interface CarouselCardItem {
   subtitle?: string;
   badge?: string;
   imageSrc: string;
+  fallbackImageSrc?: string;
   onSelect: () => void;
   onSecondaryAction?: () => void;
   secondaryLabel?: string;
@@ -373,6 +374,13 @@ export function NotebookCarousel({
                 src={item.imageSrc}
                 alt={item.title}
                 draggable={false}
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (item.fallbackImageSrc && img.dataset.fallbackApplied !== '1') {
+                    img.dataset.fallbackApplied = '1';
+                    img.src = item.fallbackImageSrc;
+                  }
+                }}
                 className="w-full h-full object-cover pointer-events-none"
                 style={{
                   transform: isFocused ? 'scale(1.03)' : 'scale(1)',

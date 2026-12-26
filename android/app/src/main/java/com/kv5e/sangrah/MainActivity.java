@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -31,7 +32,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +56,32 @@ public class MainActivity extends BridgeActivity {
                 js = "window.__sangrahCameraResult && window.__sangrahCameraResult(null, '" + safeErr + "');";
             }
             wv.evaluateJavascript(js, null);
+        });
+    }
+
+    private void dispatchUpdateProgress(int percent, String status, String error) {
+        runOnUiThread(() -> {
+            WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+            if (wv == null) return;
+            String safeStatus = status == null ? "" : status.replace("'", "\\'");
+            String safeErr = error == null ? "null" : "'" + error.replace("'", "\\'").replace("\n", " ").replace("\r", "") + "'";
+            String js = "window.__sangrahUpdateProgress && window.__sangrahUpdateProgress(" + percent + ", '" + safeStatus + "', " + safeErr + ");";
+            wv.evaluateJavascript(js, null);
+        });
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        runOnUiThread(() -> {
+            try {
+                Uri apkUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", apkFile);
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(installIntent);
+                dispatchUpdateProgress(100, "installing", null);
+            } catch (Exception e) {
+                dispatchUpdateProgress(0, "error", "Could not open installer: " + e.getMessage());
+            }
         });
     }
 
@@ -171,6 +201,117 @@ public class MainActivity extends BridgeActivity {
                     dispatchCameraResult(null, e.getMessage());
                 }
             });
+        }
+
+        @JavascriptInterface
+        public boolean canRequestInstalls() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                return getPackageManager().canRequestPackageInstalls();
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void openInstallPermissionSettings() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    try {
+                        Intent intent = new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName())
+                        );
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                        Toast.makeText(MainActivity.this, "Allow 'Install unknown apps' once, then return & tap Update Now.", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Open Settings → Install unknown apps for Sangrah.", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(String apkUrl, String version) {
+            if (apkUrl == null || apkUrl.trim().isEmpty()) {
+                dispatchUpdateProgress(0, "error", "Update link is missing.");
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                dispatchUpdateProgress(0, "permission_required", "Allow 'Install unknown apps' for Sangrah once, then tap Update Now again.");
+                openInstallPermissionSettings();
+                return;
+            }
+            dispatchUpdateProgress(0, "downloading", null);
+            new Thread(() -> {
+                File apkFile = new File(getCacheDir(), "sangrah-update.apk");
+                if (apkFile.exists()) apkFile.delete();
+                HttpURLConnection conn = null;
+                try {
+                    String currentUrl = apkUrl.trim();
+                    for (int hop = 0; hop < 8; hop++) {
+                        conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(20000);
+                        conn.setReadTimeout(60000);
+                        conn.setRequestProperty("User-Agent", "Sangrah-Android-Updater/" + (version == null ? "latest" : version));
+                        int code = conn.getResponseCode();
+                        if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
+                                || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
+                            String location = conn.getHeaderField("Location");
+                            conn.disconnect();
+                            if (location == null || location.isEmpty()) {
+                                throw new Exception("Redirect missing target URL");
+                            }
+                            currentUrl = location.startsWith("http") ? location : new URL(new URL(currentUrl), location).toString();
+                            continue;
+                        }
+                        if (code < 200 || code >= 300) {
+                            throw new Exception("Download failed (HTTP " + code + ")");
+                        }
+                        break;
+                    }
+                    if (conn == null) throw new Exception("Could not connect to update server.");
+                    long totalBytes = conn.getContentLengthLong();
+                    long downloaded = 0;
+                    int lastReportedPct = -1;
+                    try (InputStream is = conn.getInputStream();
+                         FileOutputStream fos = new FileOutputStream(apkFile)) {
+                        byte[] buf = new byte[32768];
+                        int read;
+                        while ((read = is.read(buf)) != -1) {
+                            fos.write(buf, 0, read);
+                            downloaded += read;
+                            if (totalBytes > 0) {
+                                int pct = (int) Math.min(99, (downloaded * 100L) / totalBytes);
+                                if (pct != lastReportedPct) {
+                                    lastReportedPct = pct;
+                                    dispatchUpdateProgress(pct, "downloading", null);
+                                }
+                            }
+                        }
+                        fos.flush();
+                    }
+                    // Verify APK is a real ZIP archive (starts with 'P','K') and not an HTML error page
+                    if (!apkFile.exists() || apkFile.length() < 1024 * 1024) {
+                        throw new Exception("Downloaded update file is incomplete. Please try again.");
+                    }
+                    try (FileInputStream checkFis = new FileInputStream(apkFile)) {
+                        int b0 = checkFis.read();
+                        int b1 = checkFis.read();
+                        if (b0 != 0x50 || b1 != 0x4B) {
+                            apkFile.delete();
+                            throw new Exception("Update file is not a valid APK. Retrying via latest release may help.");
+                        }
+                    }
+                    dispatchUpdateProgress(100, "ready", null);
+                    launchApkInstaller(apkFile);
+                } catch (Exception e) {
+                    if (apkFile.exists()) apkFile.delete();
+                    dispatchUpdateProgress(0, "error", e.getMessage() != null ? e.getMessage() : "Download failed.");
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
         }
 
         @JavascriptInterface
