@@ -517,6 +517,32 @@ export function DigitalNotebookView({
     }
   }
 
+  async function handleDownloadSinglePage(signedUrl: string | null | undefined, pageNum: number, title: string) {
+    if (!signedUrl) {
+      onToast('error', 'No image available to download for this page.');
+      return;
+    }
+    const safeTitle = (title || 'notebook').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 40);
+    const filename = `${safeTitle}_Page_${pageNum}.jpg`;
+    try {
+      const res = await fetch(signedUrl);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+      onToast('success', `Downloaded Page ${pageNum}.`);
+    } catch {
+      window.open(signedUrl, '_blank', 'noopener,noreferrer');
+      onToast('info', `Opened Page ${pageNum} in a new tab to save.`);
+    }
+  }
+
   async function handleDownloadTaskPdf(entry: PdfCompilationTaskEntry) {
     if (!readerPayload || entry.pages.length === 0) return;
     setDownloadingPdf('task');
@@ -886,16 +912,33 @@ export function DigitalNotebookView({
     if (!selectedSubjectId) return;
     setClearingSubject(true);
     try {
-      await api.clearSubjectNotebook(selectedSubjectId);
+      const scopedChapterId = chapterFilterId || '';
+      const scopePayload = scopedChapterId ? { chapterId: scopedChapterId } : undefined;
+      const result = await api.clearSubjectNotebook(selectedSubjectId, scopePayload);
       setConfirmClearSubject(false);
-      setSubjectPages([]);
-      setTasks([]);
+      if (scopedChapterId) {
+        setSubjectPages((prev) =>
+          prev.filter((p) => p.task.chapter_id !== scopedChapterId && p.task.id !== scopedChapterId)
+        );
+      } else {
+        setSubjectPages([]);
+      }
       setSelectedDeleteIds([]);
       setActiveStudioSlotId('');
-      onToast('success', `Cleared all works & pages in ${selectedSubject?.name || 'subject'}.`);
+      const targetLabel = scopedChapterId
+        ? (notebookTree?.chapters ?? []).find((c) => c.id === scopedChapterId)?.title || 'chapter'
+        : selectedSubject?.name || 'subject';
+      onToast(
+        'success',
+        `Cleared ${result.deletedPagesCount} notebook ${result.deletedPagesCount === 1 ? 'page' : 'pages'} in ${targetLabel}. Uploads & other subjects are untouched.`
+      );
       await loadReaderNotebook(selectedSubjectId);
+      await loadSubjectStudioPages(selectedSubjectId);
+      if (selectedTaskId) {
+        await loadTaskDetail(selectedTaskId);
+      }
     } catch (err) {
-      onToast('error', err instanceof Error ? err.message : 'Failed to clear subject notebook');
+      onToast('error', err instanceof Error ? err.message : 'Failed to clear notebook pages');
     } finally {
       setClearingSubject(false);
     }
@@ -1629,16 +1672,16 @@ export function DigitalNotebookView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Expandable Hierarchy Sidebar: Class -> Subject -> Chapter -> Notebook Pages */}
             <aside className="lg:col-span-3 rounded-2xl border border-zinc-200/80 bg-white overflow-hidden">
-              <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Class 5E Notebook
+              <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate">
+                  {subjects.find((s) => s.id === selectedSubjectId)?.name || 'Subject'} Notebook
                 </span>
-                <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
-                  {subjects.length} subjects
+                <span className="text-[11px] font-medium text-zinc-400 tabular-nums shrink-0">
+                  {readerPages.length} {readerPages.length === 1 ? 'page' : 'pages'}
                 </span>
               </div>
               <div className="divide-y divide-zinc-100 max-h-[72vh] overflow-y-auto text-xs">
-                {subjects.map((subj) => {
+                {subjects.filter((subj) => subj.id === selectedSubjectId).map((subj) => {
                   const isActiveSubj = subj.id === selectedSubjectId;
                   const isSubjExpanded = isActiveSubj || Boolean(expandedSubjects[subj.id]);
                   const chaptersForSubj = isActiveSubj
@@ -1863,15 +1906,31 @@ export function DigitalNotebookView({
                         {activeReaderItem.task.exercise ? ` · ${activeReaderItem.task.exercise}` : ''}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      disabled={downloadingPdf !== null}
-                      onClick={() => handleDownloadTaskPdf(activeReaderItem.entry)}
-                      className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium text-zinc-700 border border-zinc-200 hover:bg-zinc-50 rounded-lg disabled:opacity-50"
-                    >
-                      <FileDown className="w-3.5 h-3.5" />
-                      <span>Chapter PDF</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleDownloadSinglePage(
+                            activeReaderItem.page.signed_url,
+                            activeReaderItem.globalPage,
+                            activeReaderItem.task.title
+                          )
+                        }
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium text-[#603132] border border-[#D7B56D] bg-[#FBF6EA] hover:bg-[#F3E8CE] rounded-lg"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download Page {activeReaderItem.globalPage}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={downloadingPdf !== null}
+                        onClick={() => handleDownloadTaskPdf(activeReaderItem.entry)}
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium text-zinc-700 border border-zinc-200 hover:bg-zinc-50 rounded-lg disabled:opacity-50"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        <span>Chapter PDF</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="p-4 sm:p-8 bg-zinc-100/80 flex items-center justify-center min-h-[480px] overflow-auto">
@@ -1925,7 +1984,21 @@ export function DigitalNotebookView({
                                   · {rp.task.title} ({formatAcademicDate(rp.task.academic_date)})
                                 </span>
                               </div>
-                              <span className="shrink-0">{pg.contributor_name}</span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span>{pg.contributor_name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleDownloadSinglePage(pg.signed_url, gPage, rp.task.title)
+                                  }
+                                  aria-label={`Download Page ${gPage}`}
+                                  title={`Download Page ${gPage}`}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E8E0D5] bg-[#FAF8F5] text-[#603132] font-semibold hover:bg-[#F3E8CE]"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span className="hidden sm:inline">Download</span>
+                                </button>
+                              </div>
                             </div>
                             {pg.signed_url ? (
                               <button
@@ -2325,7 +2398,7 @@ export function DigitalNotebookView({
                         <span>{bulkDeleting ? 'Deleting…' : `Delete (${selectedDeleteIds.length})`}</span>
                       </button>
                     ) : null}
-                    {(subjectPages.length > 0 || tasks.length > 0) ? (
+                    {subjectPages.length > 0 ? (
                       <button
                         type="button"
                         disabled={clearingSubject}
@@ -2333,7 +2406,7 @@ export function DigitalNotebookView({
                         className="h-7 px-2 text-[11px] font-medium border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 rounded-lg inline-flex items-center gap-1"
                       >
                         <Trash2 className="w-3 h-3" />
-                        <span>Clear All</span>
+                        <span>{chapterFilterId ? 'Clear Chapter' : 'Clear Subject'}</span>
                       </button>
                     ) : null}
                     <button
@@ -3098,9 +3171,17 @@ export function DigitalNotebookView({
 
       <ConfirmDialog
         open={confirmClearSubject}
-        title={`Clear entire ${selectedSubject?.name || 'Subject'} notebook?`}
-        message="This permanently deletes ALL chapters, uploaded pages, and PDFs in this subject so you can start completely blank."
-        confirmLabel="Clear Everything Permanently"
+        title={
+          chapterFilterId
+            ? `Clear pages in "${(notebookTree?.chapters ?? []).find((c) => c.id === chapterFilterId)?.title || 'this chapter'}"?`
+            : `Clear pages in ${selectedSubject?.name || 'this subject'} notebook?`
+        }
+        message={
+          chapterFilterId
+            ? 'Removes only the arranged notebook pages inside this chapter. Student uploads in the Submissions Inbox, other chapters, and all other subjects remain untouched.'
+            : 'Removes only the arranged notebook pages inside this subject. Student uploads in the Submissions Inbox and all other subjects remain untouched.'
+        }
+        confirmLabel={chapterFilterId ? 'Clear Chapter Pages' : 'Clear Subject Pages'}
         destructive={true}
         busy={clearingSubject}
         onConfirm={handleClearFullSubject}
