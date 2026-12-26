@@ -92,7 +92,7 @@ export const DEFAULT_LIVE_APP_CONFIG: LiveAppConfig = {
   custom_sections: [],
   notice_banners: [],
   app_release: {
-    latest_version: '1.0.25',
+    latest_version: '1.0.19',
     apk_url: 'https://github.com/arvind90782-hash/Sangrah-app/releases/latest',
     release_notes: '',
     force_update: false,

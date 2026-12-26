@@ -12,7 +12,7 @@ Sangrah is an independent, student-built Android app for **Class 5E** students s
 ## Download Latest APK
 
 1. Open the **[Latest Release](https://github.com/arvind90782-hash/Sangrah-app/releases/latest)** page.
-2. Download **`Sangrah-v1.0.25.apk`** under **Assets**.
+2. Download **`Sangrah-v1.0.22.apk`** under **Assets**.
 3. Tap the downloaded APK file on your Android phone.
 4. If prompted, allow **"Install unknown apps"** for your browser or file manager, then tap **Install**.
 
